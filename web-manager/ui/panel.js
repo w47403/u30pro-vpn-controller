@@ -78,6 +78,20 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     <footer class="footer">${icon('check',14)}<span>开关状态和节点选择将在设备重启后保留。</span></footer>
   </article>`;
   const parent=hostDocument.querySelector('.container')||hostDocument.body;
+  // UFI scrolls a centered, max-width flex column. Move its gutters inside
+  // the scrollport so native wheel and trackpad scrolling work at both edges.
+  const gutterStyle=hostDocument.createElement('style');
+  if(parent.matches('#BG_OVERLAY > .container')){
+    const limit=hostDocument.defaultView.getComputedStyle(parent).maxWidth;
+    if(/^\d+(?:\.\d+)?px$/.test(limit)){
+      gutterStyle.textContent=`#BG_OVERLAY > .container {
+        max-width:none;
+        box-sizing:border-box;
+        padding-inline:max(0px, (100% - ${limit}) / 2);
+      }`;
+      hostDocument.head.append(gutterStyle);
+    }
+  }
   parent.prepend(host);
   const q=s=>root.querySelector(s);
   let status=null,refreshing=false,pending=false,pollTimer=null,lastJob='',pendingSince=0,destroyed=false;
@@ -403,7 +417,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   for(const tab of tabs)q('#'+tab+'-tab').addEventListener('click',()=>selectTab(tab));
   hostDocument.addEventListener('visibilitychange',()=>{if(hostDocument.hidden)clearTimeout(pollTimer);else read(false);});
   read(false);
-  return {host,root,refresh:()=>read(true),destroy(){destroyed=true;win.removeEventListener('hashchange',locationChanged);clearTimeout(pollTimer);host.remove();}};
+  return {host,root,refresh:()=>read(true),destroy(){destroyed=true;win.removeEventListener('hashchange',locationChanged);clearTimeout(pollTimer);gutterStyle.remove();host.remove();}};
   function icon(name,size){
     const shapes={router:'<rect x="3" y="10" width="18" height="10" rx="3"/><path d="M7 10V5m10 5V5M7 15h.01M11 15h.01M16 15h2M6 4h2m8 0h2"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.55-2L20 8M4 16l2.35 3A7 7 0 0 0 17.9 17"/>',power:'<path d="M12 3v8"/><path d="M7 5.7a8 8 0 1 0 10 0"/>',nodes:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="10" cy="19" r="2"/><path d="m7 5 10 2M6 7l3 10m8-8-6 8"/>',subscription:'<path d="M9 8H7a4 4 0 0 0 0 8h3m5-8h2a4 4 0 0 1 0 8h-3M8 12h8"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',check:'<path d="m5 12 4 4L19 6"/>'};
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]||''}</svg>`;
