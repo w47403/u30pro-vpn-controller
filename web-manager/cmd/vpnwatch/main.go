@@ -34,7 +34,7 @@ func run() error {
 		if err != nil {
 			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
 		}
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": entries})
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": entries, "builtins": m.BuiltinCounts()})
 	case "profiles", "events":
 		var list any
 		var err error

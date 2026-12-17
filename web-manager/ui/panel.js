@@ -27,14 +27,22 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     <section class="section" id="routes-section" role="tabpanel" aria-labelledby="routes-tab" hidden>
       <div class="node-top"><h3 class="section-title">分流规则</h3><button type="button" class="minor route-reload">重新读取</button></div>
       <div class="route-mode">
-        <label for="route-mode">未匹配下方自定义规则时</label>
+        <label for="route-mode">未命中自定义规则时</label>
         <select id="route-mode" disabled>
           <option value="cn">国内直连，其他走 VPN</option>
           <option value="vpn">全部走当前 VPN</option>
         </select>
         <button type="button" class="minor mode-save" disabled>应用模式</button>
       </div>
-      <p class="field-hint">从左至右优先匹配。走 VPN 始终使用当前出口，不会更换地区。国内 DNS 策略保持不变。</p>
+      <div class="builtin-summary" hidden>
+        <div class="node-top"><h4 class="section-title">内置规则</h4><span class="builtin-state"></span></div>
+        <div class="builtin-row"><span>.cn 后缀</span><span>1 条</span><strong></strong></div>
+        <div class="builtin-row"><span>国内域名库</span><span data-count="cn-domains"></span><strong></strong></div>
+        <div class="builtin-row"><span>国内 IPv4 网段</span><span data-count="cn-addresses"></span><strong></strong></div>
+        <div class="builtin-row"><span>其余流量</span><span>默认出口</span><strong>当前 VPN</strong></div>
+      </div>
+      <h4 class="section-title">自定义规则</h4>
+      <p class="field-hint">先按拦截 → 走 VPN → 直连匹配。自定义列表为空时，仍按上方模式分流。国内 DNS 策略保持不变。</p>
       <div class="route-choices" aria-label="自定义规则优先级">
         <button data-bucket="reject">拦截</button><button data-bucket="vpn">走 VPN</button><button data-bucket="direct">直连</button>
       </div>
@@ -267,13 +275,26 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     routeLines.value=entry(k)?.lines.join('\n')||'';
     routeMessage('');routeControls();
   }
+  function renderRoutes({items,builtins}){
+    routeData=items;
+    const skip=entry('all').lines.length>0;
+    routeMode.value=skip?'vpn':'cn';
+    const summary=q('.builtin-summary');
+    summary.hidden=false;
+    summary.classList.toggle('skip-cn',skip);
+    text(q('.builtin-state'),skip?'已保存 · 全部走当前 VPN':'已保存 · 国内直连');
+    for(const el of summary.querySelectorAll('[data-count]')){
+      const n=builtins?.[el.dataset.count];
+      text(el,Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN')+' 条':'数量未知');
+    }
+    for(const el of summary.querySelectorAll('.builtin-row:not(:last-child) strong'))text(el,skip?'已跳过':'直连');
+    showBucket(bucket);
+  }
   async function loadRoutes(){
     if(routeBusy||dirty()&&!win.confirm('重新读取将丢弃未保存的规则，继续吗？'))return;
     routeBusy=true;routeControls();
     try{
-      routeData=await bridge.routes();
-      routeMode.value=entry('all').lines.length?'vpn':'cn';
-      showBucket(bucket);
+      renderRoutes(await bridge.routes());
     }catch(e){routeMessage(logic.safeMessage(e.message),true);}
     finally{routeBusy=false;routeControls();}
   }
@@ -284,9 +305,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     if(k==='all'&&dirty()){routeMessage('请先保存当前列表或撤销编辑。',true);return;}
     routeBusy=true;routeControls();routeMessage('正在应用…');
     try{
-      routeData=await bridge.saveRoutes(status,{bucket:k,lines,revision:entry(k).revision});
-      routeMode.value=entry('all').lines.length?'vpn':'cn';
-      showBucket(bucket);
+      renderRoutes(await bridge.saveRoutes(status,{bucket:k,lines,revision:entry(k).revision}));
       routeMessage(status.running?'已应用，新连接按新规则转发。':'已保存，下次开启 VPN 时生效。');
     }catch(e){routeMessage(logic.safeMessage(e.message),true);}
     finally{routeBusy=false;routeControls();}

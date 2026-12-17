@@ -153,11 +153,11 @@ function createVPNLogic(forge, randomBytes) {
   function createBridge(rootShell, options={}) {
     let offset=0;
     return {
-      async routes(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch routes',5000)).items;},
+      async routes(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch routes',5000));},
       async saveRoutes(status,edit){
         const payload=envelope(status.publicKeyPem,'routes-save',edit,Date.now()+offset);
         if(!/^[A-Za-z0-9_-]{1,24576}$/.test(payload))throw Error('INVALID_INPUT');
-        return unwrap(await rootShell("/data/adb/u30pro-vpn/vpnwatch routes-save '"+payload+"'",15000)).items;
+        return unwrap(await rootShell("/data/adb/u30pro-vpn/vpnwatch routes-save '"+payload+"'",15000));
       },
       async profiles(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch profiles',5000)).items;},
       async events(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch events',5000)).items;},

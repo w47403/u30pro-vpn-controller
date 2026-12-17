@@ -127,18 +127,50 @@ func (c *UnixController) reloadRules(ctx context.Context, k string, count int) e
 	if e := c.call(ctx, "PUT", "/providers/rules/"+name, nil, nil); e != nil {
 		return e
 	}
-	var response struct {
-		Providers map[string]struct {
-			Count int `json:"ruleCount"`
-		} `json:"providers"`
+	counts, err := c.ruleCounts(ctx)
+	if err != nil {
+		return err
 	}
-	if e := c.call(ctx, "GET", "/providers/rules", nil, &response); e != nil {
-		return e
-	}
-	if p, ok := response.Providers[name]; !ok || p.Count != count {
+	if n, ok := counts[name]; !ok || n != count {
 		return fail("apply_failed")
 	}
 	return nil
+}
+
+func (c *UnixController) ruleCounts(ctx context.Context) (map[string]int, error) {
+	var response struct {
+		Providers map[string]struct {
+			Count *int `json:"ruleCount"`
+		} `json:"providers"`
+	}
+	if err := c.call(ctx, "GET", "/providers/rules", nil, &response); err != nil {
+		return nil, err
+	}
+	counts := make(map[string]int)
+	for name, p := range response.Providers {
+		if p.Count != nil && *p.Count >= 0 {
+			counts[name] = *p.Count
+		}
+	}
+	return counts, nil
+}
+
+// Missing counts must not prevent editing saved rules when the core is offline.
+func (m *Manager) BuiltinCounts() map[string]int {
+	result := make(map[string]int)
+	c, ok := m.Core.(*UnixController)
+	if !ok {
+		return result
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	counts, _ := c.ruleCounts(ctx)
+	for _, key := range []string{"cn-domains", "cn-addresses"} {
+		if n, ok := counts[key]; ok {
+			result[key] = n
+		}
+	}
+	return result
 }
 
 // Replace one file atomically under manager.lock. A failed hot reload restores

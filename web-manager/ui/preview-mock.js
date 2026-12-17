@@ -27,12 +27,12 @@ function createVPNPreviewTransport(forge) {
   const copy=()=>JSON.parse(JSON.stringify({...state,serverTime:Date.now()}));
   return {state,decrypt,async rootShell(command){
     await new Promise(resolve=>setTimeout(resolve,110));
-    if(command==='/data/adb/u30pro-vpn/vpnwatch routes')return {success:true,content:JSON.stringify({ok:true,items:routes})};
+    if(command==='/data/adb/u30pro-vpn/vpnwatch routes')return {success:true,content:JSON.stringify({ok:true,items:routes,builtins:{"cn-domains":110177,"cn-addresses":5431}})};
     const edit=command.match(/^\/data\/adb\/u30pro-vpn\/vpnwatch routes-save '([A-Za-z0-9_-]+)'$/);
     if(edit){
       const {bucket,lines}=decrypt(edit[1]).routes;
       routes.find(r=>r.bucket===bucket).lines=lines;
-      return {success:true,content:JSON.stringify({ok:true,items:routes})};
+      return {success:true,content:JSON.stringify({ok:true,items:routes,builtins:{"cn-domains":110177,"cn-addresses":5431}})};
     }
     if(command==='/data/adb/u30pro-vpn/vpnwatch show')return {success:true,content:JSON.stringify(policy)};
     if(command==='/data/adb/u30pro-vpn/vpnwatch profiles')return {success:true,content:JSON.stringify({ok:true,items:profiles})};

@@ -57,10 +57,14 @@ test('Profile credentials only reach the encrypted worker',()=>{
  assert.throws(()=>logic.validateAction('profile-use',{id:'unknown'}),/INVALID_INPUT/);
 });
 const rules=await mockBridge.routes();
-const updated=await mockBridge.saveRoutes(s,{...rules[1],lines:['=test.invalid','192.0.2.0/24']});
+test('Route summary keeps built-in counts separate from custom rules',()=>{
+ assert.deepEqual({...rules.builtins},{'cn-domains':110177,'cn-addresses':5431});
+ assert.equal(rules.items.length,4);
+});
+const updated=await mockBridge.saveRoutes(s,{...rules.items[1],lines:['=test.invalid','192.0.2.0/24']});
 test('Encrypted route edit round trip is scoped to one provider',()=>{
- assert.equal(updated[1].lines[0],'=test.invalid');
- assert.equal(updated[0].lines.length,0);
+ assert.equal(updated.items[1].lines[0],'=test.invalid');
+ assert.equal(updated.items[0].lines.length,0);
  assert.throws(()=>logic.validateAction('routes-save',{bucket:'../config',lines:[],revision:'1'}),/INVALID_INPUT/);
 });
 const editTarget=(await mockBridge.profiles())[1];

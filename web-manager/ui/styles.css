@@ -121,3 +121,14 @@
   .profile-actions button{padding:9px 10px}
   .profile-actions .remove{margin-left:auto}
 }
+
+.builtin-summary{margin:16px 0 20px;border:1px solid #dbe5ef;border-radius:12px;padding:0 14px;font-size:13px}
+.builtin-summary .node-top{margin:0;padding:12px 0}
+#routes-section h4{margin:0}
+.builtin-state,.builtin-row span:nth-child(2){font-size:12px;color:#536982;font-variant-numeric:tabular-nums}
+.builtin-row{display:grid;grid-template-columns:1fr auto minmax(72px,20%);align-items:center;gap:8px;padding:9px 0;border-top:1px solid #edf1f6}
+.builtin-row span:nth-child(2),.builtin-row strong{text-align:right}
+.builtin-row strong{color:#08775e;font-weight:600}
+.skip-cn .builtin-row strong{color:#63758d}
+.builtin-row:last-child strong{color:var(--blue)}
+@container (max-width:420px){.builtin-summary{padding:0 9px}.builtin-row{font-size:12px;gap:4px;grid-template-columns:1fr auto 62px}}

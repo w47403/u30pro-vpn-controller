@@ -92,3 +92,29 @@ func TestRouteRollbackOnWrongCount(t *testing.T) {
 		t.Fatal("lost previous rules")
 	}
 }
+
+func TestBuiltinCounts(t *testing.T) {
+	m, _ := routeFixture(t)
+	sock := "/tmp/u30-counts-" + digest([]byte(m.Base))[:12] + ".sock"
+	m.Core = &UnixController{Socket: sock}
+	if len(m.BuiltinCounts()) != 0 {
+		t.Fatal("offline counts")
+	}
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/providers/rules" {
+			w.WriteHeader(404)
+			return
+		}
+		w.Write([]byte(`{"providers":{"cn-domains":{"ruleCount":123456},"cn-addresses":{"ruleCount":0},"u30-vpn":{"ruleCount":9}}}`))
+	})}
+	go server.Serve(l)
+	defer server.Close()
+	got := m.BuiltinCounts()
+	if n, ok := got["cn-addresses"]; !ok || n != 0 || got["cn-domains"] != 123456 || len(got) != 2 {
+		t.Fatal(got)
+	}
+}
