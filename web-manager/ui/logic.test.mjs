@@ -63,4 +63,17 @@ test('Encrypted route edit round trip is scoped to one provider',()=>{
  assert.equal(updated[0].lines.length,0);
  assert.throws(()=>logic.validateAction('routes-save',{bucket:'../config',lines:[],revision:'1'}),/INVALID_INPUT/);
 });
+const editTarget=(await mockBridge.profiles())[1];
+const editInput={id:editTarget.id,edit:{name:'备用新名称',revision:editTarget.revision},url:'https://backup.example:8443/private?token=hidden'};
+await bridge.request(status,'profile-edit',editInput);
+test('Editing a subscription wraps the new URL and revision in the encrypted worker request',()=>{
+ const m=commands.at(-1).match(/^\/data\/adb\/u30pro-vpn\/vpnwatch request '([A-Za-z0-9_-]+)'$/);
+ assert.ok(m);
+ const request=decrypt(m[1]);
+ assert.equal(request.edit.name,editInput.edit.name);
+ assert.equal(request.url,editInput.url);
+ assert.equal(commands.at(-1).includes('token=hidden'),false);
+ assert.equal(logic.validateAction('profile-edit',{...editInput,url:''}).url,'');
+ assert.throws(()=>logic.validateAction('profile-edit',{...editInput,url:'http://backup.example/'}),/INVALID_INPUT/);
+});
 console.log(JSON.stringify({passed,realDeviceCalls:0}));

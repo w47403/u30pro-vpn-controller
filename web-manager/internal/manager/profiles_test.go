@@ -88,3 +88,101 @@ func TestEventBoundsAndInterval(t *testing.T) {
 		t.Fatal(w.Delay())
 	}
 }
+
+func TestEditProfiles(t *testing.T) {
+	m, core, original, old := setupUpdate(t)
+	ctx := context.Background()
+	list := func() []ProfileInfo {
+		v, e := m.Profiles()
+		if e != nil {
+			t.Fatal(e)
+		}
+		return v
+	}
+	edit := func(p ProfileInfo, name, url string) error {
+		return m.perform(ctx, Request{Action: "profile-edit", ID: p.ID, URL: url, Edit: &ProfileEdit{Name: name, Revision: p.Revision}})
+	}
+	active := list()[0]
+	fetch := m.Fetch
+	m.Fetch = func(context.Context, string) ([]byte, error) {
+		t.Fatal("rename made a network request")
+		return nil, nil
+	}
+	if e := edit(active, "日本常用", ""); e != nil {
+		t.Fatal(e)
+	}
+	if list()[0].Name != "日本常用" || core.refreshes != 0 {
+		t.Fatal("rename changed live provider")
+	}
+	if e := edit(active, "stale", ""); ErrorCode(e) != "profile_stale" {
+		t.Fatal(e)
+	}
+	if e := m.perform(ctx, Request{Action: "profile-add", ID: "Backup", URL: "https://backup.example.org/path?token=hidden"}); e != nil {
+		t.Fatal(e)
+	}
+	backup := list()[1]
+	if e := edit(backup, "日本常用", ""); ErrorCode(e) != "duplicate_profile" {
+		t.Fatal(e)
+	}
+	if e := edit(backup, "Backup", original.SubscriptionURL); ErrorCode(e) != "duplicate_profile" {
+		t.Fatal(e)
+	}
+	m.Fetch = fetch
+	if e := m.perform(ctx, Request{Action: "profile-check", ID: backup.ID}); e != nil {
+		t.Fatal(e)
+	}
+	if list()[1].Count != 1 || core.refreshes != 0 {
+		t.Fatal("check touched live core")
+	}
+	if e := edit(backup, "新备用", "https://new.example.org:8443/x?token=hidden"); e != nil {
+		t.Fatal(e)
+	}
+	if p := list()[1]; p.Host != "new.example.org:8443" || p.Name != "新备用" || p.Active {
+		t.Fatal(p)
+	}
+	active = list()[0]
+	const target = "https://fresh.example.org/sub?token=hidden"
+	if e := edit(active, "替换", target); ErrorCode(e) != "profile_exit" {
+		t.Fatal("missing exit", e)
+	}
+	if list()[0] != active {
+		t.Fatal("changed profile on missing exit")
+	}
+	m.Fetch = func(context.Context, string) ([]byte, error) { return old, nil }
+	core.healthErr = true
+	if e := edit(active, "替换", target); ErrorCode(e) != "apply_failed" {
+		t.Fatal(e)
+	}
+	if list()[0] != active {
+		t.Fatal("lost original name on rollback")
+	}
+	core.healthErr = false
+	if e := edit(active, "替换", target); e != nil {
+		t.Fatal(e)
+	}
+	state, _ := m.readState()
+	if state.SubscriptionURL != target || state.SelectedID != original.SelectedID || len(list()) != 2 || !list()[0].Active || list()[0].Name != "替换" {
+		t.Fatal("wrong active state")
+	}
+	b, _ := json.Marshal(list())
+	if strings.Contains(string(b), "hidden") || strings.Contains(string(b), "/sub") {
+		t.Fatal("private URL exposed")
+	}
+}
+
+func TestRecoverProfileEdit(t *testing.T) {
+	m, _, s, _ := setupUpdate(t)
+	pending := profile{Name: "B", URL: "https://backup.example.org/path"}
+	entries := []profile{{Name: "A", URL: s.SubscriptionURL, Pending: &pending}}
+	b, _ := json.Marshal(entries)
+	if e := atomicWrite(m.webPath("profiles.json"), b, 0600); e != nil {
+		t.Fatal(e)
+	}
+	for name, url := range map[string]string{"A": s.SubscriptionURL, "B": pending.URL} {
+		s.SubscriptionURL = url
+		got, e := m.catalog(s)
+		if e != nil || len(got) != 1 || got[0].Name != name || got[0].Pending != nil {
+			t.Fatal("incorrect recovery")
+		}
+	}
+}

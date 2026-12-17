@@ -3,6 +3,7 @@ function createVPNLogic(forge, randomBytes) {
   const LABEL = 'u30pro-vpn-web-v1';
   const STATES = Object.freeze({running:'运行中',stopped:'已关闭',starting:'正在连接',error:'需要处理',busy:'正在处理'});
   const SAFE_MESSAGES = Object.freeze({
+    profile_stale:'订阅信息已变化，请取消后刷新再编辑。',profile_exit:'新订阅缺少当前节点，已保留原订阅。可将它添加为备用订阅。',
     duplicate_profile:'订阅名称或链接已存在。',profile_limit:'最多保存 16 个订阅。',
     probe_failed:'测速未完成，请重试。',
     route_invalid:'规则格式无效或重复，请检查域名和 IPv4 网段。',
@@ -33,6 +34,7 @@ function createVPNLogic(forge, randomBytes) {
     job_interrupted:'上次操作被中断，请刷新查看恢复结果。'
   });
   const SERVER_JOB_CODES=Object.freeze({
+    '订阅已变化，请重新编辑':'profile_stale','新订阅缺少当前节点，已保留原订阅':'profile_exit',
     '订阅名称或链接已存在':'duplicate_profile','最多保存 16 个订阅':'profile_limit',
     '需要 UFI Root 权限':'root_required','管理组件尚未初始化':'not_initialized',
     '请先添加有效订阅，再开启 VPN':'not_configured',
@@ -120,7 +122,10 @@ function createVPNLogic(forge, randomBytes) {
       return {routes:{bucket:data.bucket,revision:data.revision,lines:data.lines}};
     }
     if (action==='profile-add' && typeof data.id==='string' && data.id.trim() && [...data.id].length<=40 && !data.id.includes('://') && typeof data.url==='string' && /^https:\/\//i.test(data.url) && data.url.length<=8192) return {id:data.id.trim(),url:data.url};
-    if (['profile-use','profile-remove'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
+    if(action==='profile-edit'&&/^[a-f0-9]{32}$/.test(data.id)&&typeof data.edit?.name==='string'&&data.edit.name.trim()&&[...data.edit.name].length<=40&&!data.edit.name.includes('://')&&/^[a-f0-9]{64}$/.test(data.edit.revision)&&typeof data.url==='string'&&data.url.length<=8192&&(!data.url||/^https:\/\//i.test(data.url))){
+      return {id:data.id,edit:{name:data.edit.name.trim(),revision:data.edit.revision},url:data.url};
+    }
+    if (['profile-use','profile-remove','profile-check'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
     if (action==='probe-node' && typeof data.id==='string' && /^n-[a-f0-9]{16,64}$/.test(data.id))return {id:data.id};
     if (action==='probe-nodes') return {};
     if (action==='set-enabled' && typeof data.enabled==='boolean') return {enabled:data.enabled};

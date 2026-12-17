@@ -10,7 +10,7 @@ function createVPNPreviewTransport(forge) {
     {id:'n-6666666666666666',name:'德国 · 法兰克福 04',type:'vless',delay:null,alive:null}
   ],subscription:{configured:true,updatedAt:new Date().toISOString(),host:'subscription.example',nodeCount:6},job:null,publicKeyPem:forge.pki.publicKeyToPem(keys.publicKey),message:''};
   const routes=['reject','vpn','direct','all'].map(bucket=>({bucket,revision:'1',lines:[]}));
-  let profiles=[{id:'1'.repeat(32),name:'日常线路',active:true},{id:'2'.repeat(32),name:'备用线路',active:false}];
+  let profiles=[{id:'1'.repeat(32),name:'日常线路',active:true,host:'daily.example',revision:'a'.repeat(64)},{id:'2'.repeat(32),name:'备用线路',active:false,host:'backup.example:8443',revision:'b'.repeat(64)}];
   const events=[{at:new Date().toISOString(),kind:'scheduled',from:'日常线路'},{at:new Date(Date.now()-3600000).toISOString(),kind:'switch',from:'日本 · 东京 01',to:'日本 · 东京 02'}];
   let policy={hours:6,failover:true,groups:[{name:'日本',match:['日本','🇯🇵']}],block:[]};
   let count=0;const nonces=new Set();
@@ -48,7 +48,14 @@ function createVPNPreviewTransport(forge) {
     let r;try{r=decrypt(m[1]);}catch(_){return {success:true,content:JSON.stringify({ok:false,error:{code:'INVALID_INPUT',message:'Invalid encrypted request'}})};}
     const id='preview-job-'+(++count);state.job={id,kind:r.action,status:'running',message:r.action==='update-subscription'?'正在下载、校验并应用订阅…':'正在应用设置…'};
     setTimeout(()=>{
-      if(r.action==='profile-add')profiles.push({id:(count+2).toString(16).padStart(32,'0'),name:r.id,active:false});
+      if(r.action==='profile-add')profiles.push({id:(count+2).toString(16).padStart(32,'0'),name:r.id,active:false,host:new URL(r.url).host,revision:count.toString(16).padStart(64,"0")});
+      if(r.action==='profile-edit'||r.action==='profile-check'){
+        const p=profiles.find(x=>x.id===r.id);
+        if(r.url?.includes('fail.example')){state.job={id,kind:r.action,status:'failed',message:'订阅下载失败，已保留原配置'};return;}
+        if(r.edit)p.name=r.edit.name;
+        if(r.url)p.host=new URL(r.url).host;
+        if(r.url||!r.edit){p.count=4;p.checked=new Date().toISOString();}
+      }
       if(r.action==='profile-remove')profiles=profiles.filter(p=>p.id!==r.id);
       if(r.action==='profile-use'){
         for(const p of profiles)p.active=p.id===r.id;

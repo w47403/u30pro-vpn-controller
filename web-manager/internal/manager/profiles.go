@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/url"
 	"os"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -17,6 +19,9 @@ type profile struct {
 	Name     string
 	URL      string
 	Selected string
+	Count    int      `json:",omitempty"`
+	Checked  string   `json:",omitempty"`
+	Pending  *profile `json:",omitempty"`
 }
 
 func (p profile) id() string {
@@ -24,10 +29,18 @@ func (p profile) id() string {
 	return hex.EncodeToString(sum[:16])
 }
 
+type ProfileEdit struct {
+	Name     string `json:"name"`
+	Revision string `json:"revision"`
+}
 type ProfileInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Active bool   `json:"active"`
+	Revision string `json:"revision"`
+	Host     string `json:"host"`
+	Count    int    `json:"count"`
+	Checked  string `json:"checked"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Active   bool   `json:"active"`
 }
 
 func (m *Manager) catalog(s State) ([]profile, error) {
@@ -36,14 +49,24 @@ func (m *Manager) catalog(s State) ([]profile, error) {
 	if !os.IsNotExist(err) && (err != nil || strictJSON(data, &entries) != nil) {
 		return nil, fail("storage_failed")
 	}
+	// The provider transaction commits state.json. Resolve interrupted active
+	// edits from that same decision before exposing or writing the catalog.
+	for i, p := range entries {
+		if p.Pending != nil && p.Pending.URL == s.SubscriptionURL {
+			entries[i] = *p.Pending
+		}
+		entries[i].Pending = nil
+	}
 	if s.SubscriptionURL != "" {
 		for i, p := range entries {
 			if p.URL == s.SubscriptionURL {
 				entries[i].Selected = s.SelectedID
+				entries[i].Count = len(s.Nodes)
+				entries[i].Checked = s.UpdatedAt
 				return entries, nil
 			}
 		}
-		entries = append(entries, profile{"默认订阅", s.SubscriptionURL, s.SelectedID})
+		entries = append(entries, profile{Name: "默认订阅", URL: s.SubscriptionURL, Selected: s.SelectedID, Count: len(s.Nodes), Checked: s.UpdatedAt})
 	}
 	return entries, nil
 }
@@ -59,20 +82,43 @@ func (m *Manager) Profiles() ([]ProfileInfo, error) {
 	}
 	out := []ProfileInfo{}
 	for _, p := range entries {
-		out = append(out, ProfileInfo{p.id(), p.Name, p.URL == s.SubscriptionURL})
+		host := ""
+		if u, err := url.Parse(p.URL); err == nil {
+			host = u.Host
+		}
+		out = append(out, ProfileInfo{ID: p.id(), Name: p.Name, Active: p.URL == s.SubscriptionURL, Host: host, Count: p.Count, Checked: p.Checked, Revision: p.revision(s)})
 	}
 	return out, nil
 }
 
+func (p profile) revision(s State) string {
+	active := "inactive"
+	if p.URL == s.SubscriptionURL {
+		active = "active"
+	}
+	return digest([]byte(p.id() + "\x00" + active + "\x00" + p.Name))
+}
+func validName(name string) bool {
+	return strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= 40 && !strings.ContainsFunc(name, unicode.IsControl) && !strings.Contains(name, "://")
+}
 func validProfileRequest(r Request) bool {
-	if r.Enabled != nil {
+	if r.Enabled != nil || r.Routes != nil || (r.Edit != nil && r.Action != "profile-edit") {
 		return false
 	}
 	switch r.Action {
 	case "profile-add":
 		_, err := subscriptionURL(r.URL)
-		return err == nil && strings.TrimSpace(r.ID) != "" && utf8.RuneCountInString(r.ID) <= 40 && !strings.ContainsAny(r.ID, "\n\r\x00") && !strings.Contains(r.ID, "://")
-	case "profile-use", "profile-remove":
+		return err == nil && validName(r.ID)
+	case "profile-edit":
+		if r.Edit == nil || !validName(r.Edit.Name) || !jobIDPattern.MatchString(r.ID) || len(r.Edit.Revision) != 64 {
+			return false
+		}
+		if r.URL != "" {
+			_, err := subscriptionURL(r.URL)
+			return err == nil
+		}
+		return true
+	case "profile-use", "profile-remove", "profile-check":
 		return r.URL == "" && jobIDPattern.MatchString(r.ID)
 	}
 	return false
@@ -99,16 +145,80 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 		}
 		name := strings.TrimSpace(r.ID)
 		for _, p := range entries {
-			if p.URL == r.URL || p.Name == name {
+			if p.URL == r.URL || strings.EqualFold(p.Name, name) {
 				return fail("duplicate_profile")
 			}
 		}
-		entries = append(entries, profile{name, r.URL, "Auto"})
+		entries = append(entries, profile{Name: name, URL: r.URL, Selected: "Auto"})
 		return save()
 	}
 	for i, p := range entries {
 		if p.id() != r.ID {
 			continue
+		}
+		if r.Action == "profile-check" || r.Action == "profile-edit" {
+			next := p
+			active := p.URL == s.SubscriptionURL
+			if r.Action == "profile-edit" {
+				if r.Edit.Revision != p.revision(s) {
+					return fail("profile_stale")
+				}
+				next.Name = strings.TrimSpace(r.Edit.Name)
+				if r.URL != "" {
+					next.URL = r.URL
+				}
+				for j, other := range entries {
+					if i != j && (strings.EqualFold(other.Name, next.Name) || other.URL == next.URL) {
+						return fail("duplicate_profile")
+					}
+				}
+				if next.URL == p.URL {
+					entries[i] = next
+					return save()
+				}
+			} else if active {
+				return fail("profile_stale")
+			}
+			normalized, err := m.validatedSubscription(ctx, next.URL)
+			if err != nil {
+				return err
+			}
+			next.Count = len(normalized.Nodes)
+			next.Checked = m.Now().UTC().Format(time.RFC3339)
+			if !active {
+				entries[i] = next
+				return save()
+			}
+			policy, err := m.Policy()
+			if err != nil {
+				return err
+			}
+			found := s.SelectedID == "Auto"
+			for _, n := range normalized.Nodes {
+				if n.ID == s.SelectedID {
+					found = true
+				}
+			}
+			if !found {
+				return fail("profile_exit")
+			}
+			entries[i].Pending = &next
+			if err = save(); err != nil {
+				return err
+			}
+			err = m.applySubscription(ctx, next.URL, s, &policy, normalized)
+			// Never discard the staged edit if the provider transaction needs recovery.
+			if err == nil {
+				entries[i] = next
+			} else if ErrorCode(err) == "apply_failed" || ErrorCode(err) == "invalid_node" {
+				entries[i] = p
+			} else {
+				return err
+			}
+			// The pending copy is sufficient to recover if compaction fails.
+			_ = save()
+			m.record("subscription", next.Name, "", err)
+			return err
 		}
 		if r.Action == "profile-remove" {
 			if p.URL == s.SubscriptionURL {
@@ -127,11 +237,19 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 				s.SelectedID = "Auto"
 			}
 		}
-		e = m.update(ctx, p.URL, s)
+		if p.URL == s.SubscriptionURL {
+			policy, err := m.Policy()
+			if err != nil {
+				return err
+			}
+			e = m.updateWithPolicy(ctx, p.URL, s, &policy)
+		} else {
+			e = m.update(ctx, p.URL, s)
+		}
 		m.record("subscription", p.Name, "", e)
 		return e
 	}
-	return fail("invalid_request")
+	return fail("profile_stale")
 }
 
 type Event struct {

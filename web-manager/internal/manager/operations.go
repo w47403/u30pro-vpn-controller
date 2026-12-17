@@ -206,7 +206,7 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 		return err
 	}
 	switch r.Action {
-	case "profile-use", "profile-remove", "profile-add":
+	case "profile-use", "profile-remove", "profile-add", "profile-edit", "profile-check":
 		return m.changeProfile(ctx, r, s)
 	case "set-enabled":
 		enabled := *r.Enabled
@@ -313,23 +313,36 @@ func (m *Manager) updateWithPolicy(ctx context.Context, newURL string, s State, 
 	if target == "" {
 		target = s.SubscriptionURL
 	}
+	normalized, err := m.validatedSubscription(ctx, target)
+	if err != nil {
+		return err
+	}
+	return m.applySubscription(ctx, target, s, p, normalized)
+}
+
+func (m *Manager) validatedSubscription(ctx context.Context, target string) (subscription.Result, error) {
 	if _, err := subscriptionURL(target); err != nil {
-		return fail("download_failed")
+		return subscription.Result{}, fail("download_failed")
 	}
 	raw, err := m.Fetch(ctx, target)
 	if err != nil {
-		return fail("download_failed")
+		return subscription.Result{}, fail("download_failed")
 	}
 	normalized, err := subscription.Normalize(raw)
 	if err != nil {
-		return fail("invalid_subscription")
+		return subscription.Result{}, fail("invalid_subscription")
 	}
 	validationCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	err = m.Validate(validationCtx, normalized.Proxies)
 	cancel()
 	if err != nil {
-		return fail("invalid_subscription")
+		return subscription.Result{}, fail("invalid_subscription")
 	}
+	return normalized, nil
+}
+
+func (m *Manager) applySubscription(ctx context.Context, target string, s State, p *Policy, normalized subscription.Result) error {
+	var err error
 	next := s
 	next.SubscriptionURL = target
 	next.Nodes = normalized.Nodes

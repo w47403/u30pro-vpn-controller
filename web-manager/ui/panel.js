@@ -45,15 +45,26 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       <p class="route-result" role="status"></p>
     </section>
     <section class="section" id="subscription-section" role="tabpanel" aria-labelledby="subscription-tab" hidden>
-      <div class="subscription-meta"><div class="meta-row"><span>当前来源</span><strong class="subscription-host">尚未保存</strong></div><div class="meta-row"><span>上次更新</span><strong class="subscription-time">—</strong></div><div class="meta-row"><span>节点数量</span><strong class="subscription-count">0 个</strong></div></div>
-      <h3 class="section-title">我的订阅</h3>
-      <div class="profiles" aria-live="polite"></div>
-      <p class="field-hint">只定时更新使用中的订阅。切换时下载验证，失败保留原配置。首次切换默认使用内核 Auto，请手选组内节点以启用故障切换。</p>
-      <div class="add-profile"><input class="url-input" id="profile-name" placeholder="订阅名称" aria-label="订阅名称" maxlength="40">
-        <input class="url-input" id="subscription-url" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="HTTPS 订阅链接" aria-label="订阅链接">
-        <button type="button" class="update" disabled>添加订阅</button>
+      <div class="profile-top">
+        <h3 class="section-title">我的订阅 <span class="profile-count"></span></h3>
+        <button class="new-profile" type="button">＋ 添加订阅</button>
       </div>
+      <p class="profile-summary field-hint">只定时更新当前订阅。校验备用订阅不会更换出口。</p>
+      <div class="profiles" aria-live="polite"></div>
       <p class="job-line" aria-live="polite"></p>
+      <dialog id="profile-dialog" aria-labelledby="editor-title">
+        <form id="profile-form" autocomplete="off">
+          <h3 id="editor-title">添加订阅</h3>
+          <p class="field-hint editor-source"></p>
+          <label for="profile-name" class="field-label">订阅名称</label>
+          <input class="url-input" id="profile-name" placeholder="例如：日本常用" maxlength="40" required>
+          <label for="subscription-url" class="field-label editor-link">HTTPS 订阅链接</label>
+          <input class="url-input" id="subscription-url" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="粘贴 HTTPS 订阅链接">
+          <p class="field-hint editor-help"></p>
+          <p class="editor-feedback" role="alert"></p>
+          <div class="actions"><button type="button" class="minor cancel-edit">取消</button><button type="submit" class="update">保存</button></div>
+        </form>
+      </dialog>
     </section>
     <section class="section" id="events-section" role="tabpanel" aria-labelledby="events-tab" hidden>
       <div class="node-top"><h3 class="section-title">故障切换与订阅更新</h3><span class="hint">最近 40 条</span></div>
@@ -149,10 +160,9 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     const action=status?.desiredEnabled?'关闭':'开启';
     power.setAttribute('aria-label',action+' VPN');text(q('.power-label'),'点击'+action+' VPN');
     q('.probe').disabled=!status?.running||busy;
-    q('#subscription-section .update').disabled=!status||busy||!url.value.trim()||!profileName.value.trim();
+    profileControls(busy);
     q('.auto').disabled=!status||busy||status.selectedId==='Auto';
     text(q('.auto'),status?.selectedId==='Auto'?'内核 Auto 已开启':'切换到内核 Auto');
-    root.querySelectorAll('.profiles button').forEach(b=>b.disabled=!status||busy);
     root.querySelectorAll('.single').forEach(b=>b.disabled=!status?.running||busy);
     root.querySelectorAll('.node').forEach(b=>b.disabled=!status||busy||b.dataset.blocked==='true');
     refresh.disabled=refreshing;
@@ -290,24 +300,82 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   q('.mode-save').onclick=()=>saveRoute('all',routeMode.value==='vpn'?['vpn']:[]);
   q('.route-save').onclick=()=>saveRoute(bucket,routeLines.value.split(/\r?\n/).map(s=>s.trim().toLowerCase()).filter(Boolean));
   routeControls();
+  const editor=q('#profile-dialog'),form=q('#profile-form');
+  let editing=null,knownProfiles=[],profileLoad=0,editorJob='';
+  function profileControls(busy){
+    const locked=!status||busy;
+    q('.new-profile').disabled=locked||knownProfiles.length>=16;
+    root.querySelectorAll('.profiles button').forEach(b=>b.disabled=locked);
+    profileName.disabled=url.disabled=q('.cancel-edit').disabled=busy;
+    const name=profileName.value.trim(),link=url.value.trim();
+    q('#profile-form .update').disabled=locked||!name||(!link&&(!editing||editing.name===name));
+    text(q('#profile-form .update'),busy?'处理中…':!editing?'添加订阅':link?'校验并保存':'保存名称');
+  }
+  function openEditor(p){
+    editing=p;editorJob='';
+    profileName.value=p?.name||'';url.value='';
+    text(q('#editor-title'),p?'编辑订阅':'添加订阅');
+    text(q('.editor-source'),p?[(p.active?'使用中':'备用'),p.host].filter(Boolean).join(' · '):'添加后保存在设备上，不会自动切换出口。');
+    text(q('.editor-link'),p?'替换订阅链接（可选）':'HTTPS 订阅链接');
+    url.placeholder=p?'留空保留原链接':'https://';
+    text(q('.editor-help'),p?'只改名称无需下载。新链接会先下载并校验。'+(p.active?'当前手选节点不存在时保留原订阅。':'校验不会切换当前出口。'):'支持 HTTPS 443 和 8443。保存后可以单独校验。');
+    text(q('.editor-feedback'),'');
+    profileControls(isBusy());editor.showModal();profileName.focus();profileName.select();
+  }
+  function closeEditor(){
+    editor.close();editing=null;editorJob='';form.reset();
+  }
+  editor.addEventListener('cancel',e=>{e.preventDefault();if(!isBusy())closeEditor();});
+  q('.new-profile').onclick=()=>openEditor(null);
+  q('.cancel-edit').onclick=closeEditor;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(isBusy())return;
+    const name=profileName.value.trim(),link=url.value.trim();
+    const warn=msg=>text(q('.editor-feedback'),msg);
+    if(!name||name.includes('://'))return warn('请填写订阅名称，不要在名称中放入链接。');
+    if(knownProfiles.some(p=>p.id!==editing?.id&&p.name.toLowerCase()===name.toLowerCase()))return warn('该名称已使用，请换一个名称。');
+    if(link||!editing){
+      let u;
+      try{u=new URL(link);}catch(_){return warn('请粘贴完整的 HTTPS 订阅链接。');}
+      if(u.protocol!=='https:'||u.username||u.password||u.hash||!['','443','8443'].includes(u.port)||link.length>8192)return warn('仅支持 HTTPS 443 或 8443，链接不能包含用户名、密码或片段。');
+      if(editing?.active&&!win.confirm('校验通过后会更新正在使用的订阅。若当前为 Auto，实际出口可能变化。继续吗？'))return;
+    }
+    warn('');
+    if(editing)submit('profile-edit',{id:editing.id,edit:{name,revision:editing.revision},url:link});
+    else submit('profile-add',{id:name,url:link});
+  };
   async function loadProfiles(){
-    const list=q('.profiles');
+    const list=q('.profiles'),seq=++profileLoad;
     try{
       const profiles=await bridge.profiles();
+      if(seq!==profileLoad)return;
+      knownProfiles=profiles;
       list.replaceChildren();
-      for(const p of profiles){
-        const row=make('div','profile-row');
-        row.append(make('strong','',p.name));
-        if(p.active)row.append(make('span','active-badge','使用中'));
-        row.append(button(p.active?'立即更新':'切换',()=>submit('profile-use',{id:p.id})));
-        if(!p.active)row.append(button('移除',()=>{
-          if(globalThis.confirm('移除订阅「'+p.name+'」？'))submit('profile-remove',{id:p.id});
+      text(q('.profile-count'),profiles.length+' / 16');
+      for(const p of profiles.slice().sort((a,b)=>Number(b.active)-Number(a.active))){
+        const row=make('div','profile-row'+(p.active?' current-profile':''));
+        const meta=make('div','profile-meta'),head=make('div','profile-head');
+        head.append(make('strong','',p.name));
+        if(p.active)head.append(make('span','active-badge','使用中'));
+        const count=p.active?status?.nodes.length:p.count;
+        const checked=p.active?status?.subscription.updatedAt:p.checked;
+        const detail=[p.host,count?count+' 个节点':'待校验',checked?(p.active?'更新于 ':'校验于 ')+formatDate(checked):''].filter(Boolean);
+        meta.append(head,make('p','profile-detail',detail.join(' · ')));
+        const actions=make('div','profile-actions');
+        actions.append(button(p.active?'立即更新':'切换',()=>{
+          if(p.active||win.confirm('切换到「'+p.name+'」？将恢复上次选择，首次使用或原节点缺失时可能切换到其他地区。'))submit('profile-use',{id:p.id});
+        }));
+        if(!p.active)actions.append(button('校验',()=>submit('profile-check',{id:p.id}),'profile-check'));
+        actions.append(button('编辑',()=>openEditor(p),'profile-edit'));
+        if(!p.active)actions.append(button('移除',()=>{
+          if(win.confirm('从设备移除「'+p.name+'」？保存的链接也会删除。'))submit('profile-remove',{id:p.id});
         },'remove'));
-        list.append(row);
+        row.append(meta,actions);list.append(row);
       }
-      if(!profiles.length)list.append(make('p','empty','先添加订阅，再点击切换'));
+      if(!profiles.length)list.append(make('p','empty','还没有订阅，点击右上角添加。'));
       renderControls();
-    }catch(_){list.replaceChildren(make('p','empty','读取订阅失败，请检查 vpnwatch 版本。'));}
+    }catch(_){if(seq===profileLoad)list.replaceChildren(make('p','empty','读取订阅失败，请稍后刷新。'));}
   }
   async function loadEvents(){
     const list=q('.events');
@@ -335,12 +403,12 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     const ms=active?.delay>0&&active.alive!==false?' · '+active.delay+' ms':'';
     text(q('.route-name'),status.running?logic.displayNode(status)+ms:'—');
     text(q('.count'),String(status.nodes.length));
-    text(q('.subscription-host'),status.subscription.configured?(status.subscription.host||'已保存订阅'):'尚未保存');
-    text(q('.subscription-time'),formatDate(status.subscription.updatedAt));
-    text(q('.subscription-count'),status.nodes.length+' 个');
+    text(q('.profile-summary'),(policy?.hours?'每 '+policy.hours+' 小时更新当前订阅。':'')+'备用订阅可单独校验，不会更换出口。');
     const j=status.job;
-    if(j&&j.status==='running'){q('.job-line').replaceChildren();const spin=hostDocument.createElement('span');spin.className='spinner';q('.job-line').append(spin,hostDocument.createTextNode(j.message||'设备正在处理，请稍候…'));}
-    else {text(q('.job-line'),j&&j.status==='succeeded'?'最近一次操作已完成':j&&j.status==='failed'?logic.jobFailureMessage(j):'');}
+    const jobNames={'profile-add':'添加订阅','profile-edit':'保存修改','profile-check':'校验备用订阅','profile-use':'更新订阅','profile-remove':'移除订阅'};
+    if(!jobNames[j?.kind])text(q('.job-line'),'');
+    else if(j&&j.status==='running'){q('.job-line').replaceChildren();const spin=hostDocument.createElement('span');spin.className='spinner';q('.job-line').append(spin,hostDocument.createTextNode(jobNames[j.kind]+'中…'));}
+    else {text(q('.job-line'),j&&j.status==='succeeded'?jobNames[j.kind]+'成功':j&&j.status==='failed'?logic.jobFailureMessage(j):'');}
     renderNodes();renderControls();
   }
   function schedule(ms){clearTimeout(pollTimer);if(!destroyed&&!hostDocument.hidden)pollTimer=setTimeout(()=>read(false),ms);}
@@ -356,6 +424,10 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       showError('');
       if(status.job&&status.job.status!=='running'&&status.job.id!==lastJob){
         lastJob=status.job.id;
+        if(editor.open&&editorJob===lastJob){
+          if(status.job.status==='succeeded')closeEditor();
+          else text(q('.editor-feedback'),logic.jobFailureMessage(status.job));
+        }
         if(pending){pending=false;showNotice(status.job.status==='succeeded'?'设置已应用。':'');}
       }
       if(status.job&&status.job.status==='failed')showError(logic.jobFailureMessage(status.job));
@@ -375,9 +447,9 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     try{
       const result=await bridge.request(status,action,data);
       if(result.job)status.job=result.job;
-      if(action==='profile-add'){url.value='';profileName.value='';}
+      if(editor.open)editorJob=result.job?.id||'';
       schedule(250);render();
-    }catch(e){pending=false;showError(logic.safeMessage(e.message));renderControls();if(!status||isBusy())schedule(15000);}
+    }catch(e){pending=false;if(editor.open)text(q('.editor-feedback'),logic.safeMessage(e.message));showError(logic.safeMessage(e.message));renderControls();if(!status||isBusy())schedule(15000);}
   }
   function expand(open){
     host.toggleAttribute('data-expanded',open);
@@ -397,11 +469,10 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   win.addEventListener('hashchange',locationChanged);
   locationChanged();
   q('.expand').onclick=()=>expand(!host.hasAttribute('data-expanded'));
-  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hasAttribute('data-page'))expand(false);});
+  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!editor.open&&!host.hasAttribute('data-page'))expand(false);});
   refresh.addEventListener('click',()=>{showNotice('');read(true);});
   power.addEventListener('click',()=>submit('set-enabled',{enabled:!status.desiredEnabled}));
   profileName.addEventListener('input',renderControls);search.addEventListener('input',resetList);url.addEventListener('input',renderControls);
-  q('#subscription-section .update').addEventListener('click',()=>submit('profile-add',{id:profileName.value.trim(),url:url.value.trim()}));
   const tabs=['nodes','routes','subscription','policy','events'];
   function selectTab(which){
     visibleTab=which;

@@ -21,14 +21,15 @@ type Envelope struct {
 	Data string `json:"data"`
 }
 type Request struct {
-	Routes   *RouteEdit `json:"routes,omitempty"`
-	V        int        `json:"v"`
-	IssuedAt int64      `json:"issuedAt"`
-	Nonce    string     `json:"nonce"`
-	Action   string     `json:"action"`
-	Enabled  *bool      `json:"enabled,omitempty"`
-	ID       string     `json:"id,omitempty"`
-	URL      string     `json:"url,omitempty"`
+	Edit     *ProfileEdit `json:"edit,omitempty"`
+	Routes   *RouteEdit   `json:"routes,omitempty"`
+	V        int          `json:"v"`
+	IssuedAt int64        `json:"issuedAt"`
+	Nonce    string       `json:"nonce"`
+	Action   string       `json:"action"`
+	Enabled  *bool        `json:"enabled,omitempty"`
+	ID       string       `json:"id,omitempty"`
+	URL      string       `json:"url,omitempty"`
 }
 type State struct {
 	Schema          int                 `json:"schema"`
@@ -118,6 +119,10 @@ func SafeError(code string) ErrorResult {
 		message, ok = "网关尚未安装分流规则文件", true
 	case "duplicate_profile":
 		message, ok = "订阅名称或链接已存在", true
+	case "profile_stale":
+		message, ok = "订阅已变化，请重新编辑", true
+	case "profile_exit":
+		message, ok = "新订阅缺少当前节点，已保留原订阅", true
 	case "profile_limit":
 		message, ok = "最多保存 16 个订阅", true
 	case "not_configured":
