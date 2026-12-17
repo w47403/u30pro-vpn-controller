@@ -189,3 +189,25 @@ func TestSSRFBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestSubscriptionPort(t *testing.T) {
+	for suffix, want := range map[string]string{"": "443", ":443": "443", ":8443": "8443", ":8444": "", ":8080": "", ":0": ""} {
+		raw := "https://example.org" + suffix + "/test.yaml"
+		u, e := subscriptionURL(raw)
+		if (want == "") != (e != nil) || (e == nil && subscriptionPort(u) != want) {
+			t.Fatalf("unexpected port handling: %s", suffix)
+		}
+		if validProfileRequest(Request{Action: "profile-add", ID: "test", URL: raw}) != (want != "") {
+			t.Fatal(suffix)
+		}
+	}
+	for _, raw := range []string{"https://127.0.0.1:8443/", "https://192.168.0.1:8443/"} {
+		u, e := subscriptionURL(raw)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = pinnedTransport(context.Background(), u, nil); e == nil {
+			t.Fatal("private destination accepted")
+		}
+	}
+}

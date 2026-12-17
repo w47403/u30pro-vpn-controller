@@ -44,7 +44,7 @@
 
 ## 7. 订阅支持哪些格式？为什么浏览器能打开，设备更新仍失败？
 
-支持 Clash/Mihomo 风格 inline `proxies` 或节点映射列表。下载要求 HTTPS、443、公网 IPv4 和有效 TLS；远程 provider、纯 IPv6、内网地址或其他格式可能无法使用。
+支持 Clash/Mihomo 风格 inline `proxies` 或节点映射列表。下载要求 HTTPS、443 或 8443 端口、公网 IPv4 和有效 TLS；远程 provider、纯 IPv6、内网地址或其他格式可能无法使用。
 
 设备的 DNS、证书库和网络路径与电脑浏览器不同，请按提示检查。圆屏只更新已保存链接，新增或更换 URL 在 UFI“订阅”页完成。完整要求见[订阅管理](usage.md#订阅管理)。
 

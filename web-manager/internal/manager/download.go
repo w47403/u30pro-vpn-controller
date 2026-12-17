@@ -29,9 +29,20 @@ func publicIPv4(ip netip.Addr) bool {
 	}
 	return true
 }
+func subscriptionPort(u *url.URL) string {
+	switch u.Port() {
+	case "", "443":
+		return "443"
+	case "8443":
+		return "8443"
+	default:
+		return ""
+	}
+}
+
 func subscriptionURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
-	if err != nil || len(raw) > 8192 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") || strings.ContainsAny(u.Hostname(), "%\\\x00\r\n") {
+	if err != nil || len(raw) > 8192 || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || subscriptionPort(u) == "" || strings.ContainsAny(u.Hostname(), "%\\\x00\r\n") {
 		return nil, fail("invalid_request")
 	}
 	return u, nil
@@ -65,6 +76,10 @@ func resolver() *net.Resolver {
 	}}
 }
 func pinnedTransport(ctx context.Context, u *url.URL, roots *x509.CertPool) (*http.Transport, error) {
+	port := subscriptionPort(u)
+	if port == "" {
+		return nil, fail("download_failed")
+	}
 	var addresses []netip.Addr
 	if literal, err := netip.ParseAddr(u.Hostname()); err == nil {
 		addresses = []netip.Addr{literal.Unmap()}
@@ -83,7 +98,7 @@ func pinnedTransport(ctx context.Context, u *url.URL, roots *x509.CertPool) (*ht
 	host := u.Hostname()
 	return &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, ResponseHeaderTimeout: 12 * time.Second, TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12, ServerName: host}, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 		for _, ip := range addresses {
-			conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp4", net.JoinHostPort(ip.String(), "443"))
+			conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp4", net.JoinHostPort(ip.String(), port))
 			if err == nil {
 				return conn, nil
 			}

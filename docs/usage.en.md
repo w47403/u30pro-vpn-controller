@@ -45,7 +45,7 @@ Open **More → Subscription** (“订阅”) and tap **Update saved subscriptio
 2. For later updates, use **Update saved subscription** (“更新已保存的订阅”) without entering it again.
 3. Wait for completion and check the node count and notices. The first subscription keeps VPN off. If a previously selected node disappears, selection falls back to `Auto` with a notice.
 
-Subscriptions can contain Clash/Mihomo-style inline `proxies` or a list of node mappings. Downloads require HTTPS on port 443, valid TLS and a reachable public IPv4 source. Keep the URL private; it may contain credentials. More restrictions and update troubleshooting are in the [FAQ](faq.en.md).
+Subscriptions can contain Clash/Mihomo-style inline `proxies` or a list of node mappings. Downloads require HTTPS on port 443 or 8443, valid TLS and a reachable public IPv4 source. Keep the URL private; it may contain credentials. More restrictions and update troubleshooting are in the [FAQ](faq.en.md).
 
 Download or parse failures keep the previous configuration. If applying an update fails, the manager attempts recovery; refresh and check the actual running state if it reports incomplete recovery. An update with VPN enabled also checks the current exit's HTTPS connectivity once.
 
