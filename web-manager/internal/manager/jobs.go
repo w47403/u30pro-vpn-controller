@@ -120,6 +120,9 @@ func (m *Manager) Queue(encoded string) (RequestResult, error) {
 		return out, err
 	}
 	executable := filepath.Join(m.Base, "webctl")
+	if validProfileRequest(r) {
+		executable = filepath.Join(m.Base, "vpnwatch")
+	}
 	cmd := exec.Command(executable, "worker", id)
 	detach(cmd)
 	cmd.Stdout = io.Discard

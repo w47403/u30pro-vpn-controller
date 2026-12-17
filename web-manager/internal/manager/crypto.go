@@ -85,6 +85,10 @@ func Decrypt(encoded string, key *rsa.PrivateKey, now time.Time) (Request, error
 		return invalid()
 	}
 	switch r.Action {
+	case "profile-use", "profile-remove", "profile-add":
+		if !validProfileRequest(r) {
+			return invalid()
+		}
 	case "set-enabled":
 		if r.Enabled == nil || r.ID != "" || r.URL != "" {
 			return invalid()

@@ -206,6 +206,8 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 		return err
 	}
 	switch r.Action {
+	case "profile-use", "profile-remove", "profile-add":
+		return m.changeProfile(ctx, r, s)
 	case "set-enabled":
 		enabled := *r.Enabled
 		if enabled && len(s.Nodes) == 0 {

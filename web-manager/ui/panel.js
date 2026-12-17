@@ -4,17 +4,48 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   host.id='u30pro-vpn-panel';
   const root=host.attachShadow({mode:'open'});
   root.innerHTML=`<style>${css}</style><article class="panel" aria-label="U30 Pro VPN 管理">
-    <header class="header"><div class="brand"><span class="device-icon" aria-hidden="true">${icon('router',25)}</span><div><h2>U30 Pro VPN</h2><p class="subtitle">随身 Wi-Fi 的网络出口</p></div></div><button class="refresh" type="button" aria-label="刷新 VPN 状态">${icon('refresh',16)}<span>刷新</span></button></header>
+    <header class="header"><div class="brand"><span class="device-icon" aria-hidden="true">${icon('router',25)}</span><div><h2>U30 Pro VPN</h2><p class="subtitle">随身 Wi-Fi 的网络出口</p></div></div><button class="expand" type="button" aria-pressed="false">展开</button><button class="refresh" type="button" aria-label="刷新 VPN 状态">${icon('refresh',16)}<span>刷新</span></button></header>
     <div class="connection"><div class="power-wrap"><button class="power off" type="button" aria-label="开启 VPN" disabled aria-pressed="false">${icon('power',37)}</button><span class="power-label">点击开启 VPN</span></div><div><p class="state-line" aria-live="polite"><span class="state-dot"></span><span class="state-text">正在读取</span></p><p class="state-help">正在连接设备管理服务…</p><div class="route"><span>当前出口</span><strong class="route-name">—</strong></div></div></div>
     <div class="error" role="alert" hidden><span aria-hidden="true">!</span><span class="error-text"></span></div><p class="notice" role="status" hidden></p>
-    <div class="tabs" role="tablist" aria-label="管理选项"><button class="tab" type="button" role="tab" id="nodes-tab" aria-controls="nodes-section" aria-selected="true">${icon('nodes',16)}节点<span class="count">0</span></button><button class="tab" type="button" role="tab" id="subscription-tab" aria-controls="subscription-section" aria-selected="false">${icon('subscription',16)}订阅</button><button class="tab" type="button" role="tab" id="policy-tab" aria-controls="policy-section" aria-selected="false">自动策略</button></div>
-    <section class="section" id="nodes-section" role="tabpanel" aria-labelledby="nodes-tab"><div class="node-top"><h3 class="section-title">选择网络出口</h3><button type="button" class="probe" disabled>全部测速</button></div><label class="search">${icon('search',17)}<input type="search" placeholder="搜索节点名称" aria-label="搜索节点名称" autocomplete="off"></label><select class="group-filter" aria-label="按分组筛选" hidden></select><div class="node-list" role="radiogroup" aria-label="VPN 节点"><div class="empty">读取状态后显示节点</div></div></section>
-    <section class="section" id="subscription-section" role="tabpanel" aria-labelledby="subscription-tab" hidden><div class="subscription-meta"><div class="meta-row"><span>订阅来源</span><strong class="subscription-host">尚未保存</strong></div><div class="meta-row"><span>上次更新</span><strong class="subscription-time">—</strong></div><div class="meta-row"><span>可用节点</span><strong class="subscription-count">0 个</strong></div></div><label class="field-label" for="subscription-url">订阅链接</label><input class="url-input" id="subscription-url" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="粘贴 HTTPS 订阅链接" aria-describedby="subscription-hint"><p class="field-hint" id="subscription-hint">链接仅保存在设备中。更新失败时保留原来的节点配置。</p><div class="actions"><button type="button" class="update" disabled>保存并更新</button><button type="button" class="reuse" disabled>更新已保存的订阅</button><button class="tab" type="button" role="tab" id="policy-tab" aria-controls="policy-section" aria-selected="false">自动策略</button></div><p class="job-line" aria-live="polite"></p></section>
+    <div class="tabs" role="tablist" aria-label="管理选项"><button class="tab" type="button" role="tab" id="nodes-tab" aria-controls="nodes-section" aria-selected="true">${icon('nodes',16)}节点<span class="count">0</span></button><button class="tab" type="button" role="tab" id="subscription-tab" aria-controls="subscription-section" aria-selected="false">${icon('subscription',16)}订阅</button><button class="tab" type="button" role="tab" id="policy-tab" aria-controls="policy-section" aria-selected="false">策略</button><button class="tab" type="button" role="tab" id="events-tab" aria-controls="events-section" aria-selected="false">记录</button></div>
+    <section class="section" id="nodes-section" role="tabpanel" aria-labelledby="nodes-tab">
+      <div class="tools">
+        <label class="search">${icon('search',17)}<input type="search" placeholder="搜索节点" aria-label="搜索节点名称" autocomplete="off"></label>
+        <select class="group-filter" aria-label="按策略分组筛选" hidden></select>
+        <select class="sort" aria-label="节点排序"><option value="asc">延迟从低到高</option><option value="desc">延迟从高到低</option><option value="name">按名称</option><option value="source">订阅原序</option></select>
+        <button type="button" class="probe" disabled>全部测速</button>
+      </div>
+      <div class="workspace">
+        <nav class="regions" aria-label="自动识别地区"></nav>
+        <div class="node-main">
+          <div class="list-heading"><span class="matches"></span><button class="auto" type="button" disabled>内核 Auto</button></div>
+          <div class="node-list" aria-label="VPN 节点"><div class="empty">读取状态后显示节点</div></div>
+          <div class="pager" hidden><button class="previous">上一页</button><span class="page-number"></span><button class="next">下一页</button></div>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="subscription-section" role="tabpanel" aria-labelledby="subscription-tab" hidden>
+      <div class="subscription-meta"><div class="meta-row"><span>当前来源</span><strong class="subscription-host">尚未保存</strong></div><div class="meta-row"><span>上次更新</span><strong class="subscription-time">—</strong></div><div class="meta-row"><span>节点数量</span><strong class="subscription-count">0 个</strong></div></div>
+      <h3 class="section-title">我的订阅</h3>
+      <div class="profiles" aria-live="polite"></div>
+      <p class="field-hint">只定时更新使用中的订阅。切换时下载验证，失败保留原配置。首次切换默认使用内核 Auto，请手选组内节点以启用故障切换。</p>
+      <div class="add-profile"><input class="url-input" id="profile-name" placeholder="订阅名称" aria-label="订阅名称" maxlength="40">
+        <input class="url-input" id="subscription-url" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="HTTPS 订阅链接" aria-label="订阅链接">
+        <button type="button" class="update" disabled>添加订阅</button>
+      </div>
+      <p class="job-line" aria-live="polite"></p>
+    </section>
+    <section class="section" id="events-section" role="tabpanel" aria-labelledby="events-tab" hidden>
+      <div class="node-top"><h3 class="section-title">故障切换与订阅更新</h3><span class="hint">最近 40 条</span></div>
+      <div class="events"></div>
+    </section>
     <section class="section" id="policy-section" role="tabpanel" aria-labelledby="policy-tab" hidden>
       <label class="field-label" for="hours">订阅更新间隔（小时，0 表示关闭）</label>
       <input id="hours" class="url-input" type="number" min="0" max="168" required>
+      <label class="field-label" for="minutes">正常时检查间隔（1–15 分钟）</label>
+      <input class="url-input" id="minutes" type="number" min="1" max="15" required>
       <label class="field-label"><input type="checkbox" id="failover"> 连续两次失败后切换到同组可用节点</label>
-      <p class="field-hint">每分钟检查一次。请在节点页手选组内节点。选择“自动选择”或未分组节点时暂停切换。</p>
+      <p class="field-hint">首次失败后 1 分钟复查。请在节点页手选组内节点。选择“自动选择”或未分组节点时暂停切换。</p>
       <label class="field-label" for="groups">节点分组</label>
       <textarea id="groups" class="url-input" rows="4" placeholder="日本 = 日本, 东京, 🇯🇵"></textarea>
       <p class="field-hint">每行一组，组名后加等号，再用逗号分隔名称关键词。按顺序匹配第一组。</p>
@@ -30,7 +61,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   parent.prepend(host);
   const q=s=>root.querySelector(s);
   let status=null,refreshing=false,pending=false,pollTimer=null,lastJob='',pendingSince=0,destroyed=false;
-  const power=q('.power'),refresh=q('.refresh'),search=q('input[type=search]'),url=q('.url-input');
+  const power=q('.power'),refresh=q('.refresh'),search=q('input[type=search]'),url=q('#subscription-url'),profileName=q('#profile-name');
   let policy=null;
   const filter=q('.group-filter');
   const hit=(name,words)=>words.some(w=>name.toLowerCase().includes(w.toLowerCase()));
@@ -40,19 +71,20 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     try{
       policy=await bridge.policy();
       q('#hours').value=policy.hours;
+      q('#minutes').value=policy.minutes||1;
       q('#failover').checked=policy.failover;
       q('#groups').value=policy.groups.map(g=>g.name+' = '+g.match.join(', ')).join('\n');
       q('#block').value=policy.block.join(', ');
       filter.replaceChildren();
-      for(const [i,label] of ['全部节点（不含屏蔽）',...policy.groups.map(g=>g.name),'已屏蔽'].entries()){
+      for(const [i,label] of ['全部未屏蔽',...policy.groups.map(g=>g.name),'已屏蔽'].entries()){
         const opt=hostDocument.createElement('option');opt.value=String(i);text(opt,label);filter.append(opt);
       }
       filter.hidden=false;
       q('.save-policy').disabled=false;
-      renderNodes();
+      lastList='';renderNodes();
     }catch(_){text(q('.policy-message'),'无法读取策略，请确认设备已安装 vpnwatch 并登录 UFI。');}
   }
-  filter.addEventListener('change',renderNodes);
+  filter.addEventListener('change',resetList);
   q('.probe').addEventListener('click',()=>submit('probe-nodes',{}));
   q('.save-policy').addEventListener('click',async()=>{
     const words=s=>s.split(/[,，]/).map(w=>w.trim()).filter(Boolean);
@@ -63,9 +95,9 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
         if(!name.trim()||!list||extra.length||!words(list).length)throw Error();
         return {name:name.trim(),match:words(list)};
       });
-      const hours=q('#hours').valueAsNumber,failover=q('#failover').checked;
-      if(!q('#hours').checkValidity()||(failover&&!groups.length)||new Set(groups.map(g=>g.name)).size!==groups.length)throw Error();
-      await bridge.savePolicy({hours,failover,groups,block:words(q('#block').value)});
+      const minutes=q('#minutes').valueAsNumber,hours=q('#hours').valueAsNumber,failover=q('#failover').checked;
+      if(!q('#minutes').checkValidity()||!q('#hours').checkValidity()||(failover&&!groups.length)||new Set(groups.map(g=>g.name)).size!==groups.length)throw Error();
+      await bridge.savePolicy({hours,minutes,failover,groups,block:words(q('#block').value)});
       text(q('.policy-message'),'策略已保存，下次检查时生效。');
       await loadPolicy();
     }catch(_){text(q('.policy-message'),'保存失败，请检查间隔、分组格式和重复组名，或稍后重试。');}
@@ -83,37 +115,120 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     const action=status?.desiredEnabled?'关闭':'开启';
     power.setAttribute('aria-label',action+' VPN');text(q('.power-label'),'点击'+action+' VPN');
     q('.probe').disabled=!status?.running||busy;
-    q('.update').disabled=!status||busy||!url.value.trim();
-    q('.reuse').disabled=!status||busy||!status.subscription.configured;
+    q('.update').disabled=!status||busy||!url.value.trim()||!profileName.value.trim();
+    q('.auto').disabled=!status||busy||status.selectedId==='Auto';
+    text(q('.auto'),status?.selectedId==='Auto'?'内核 Auto 已开启':'切换到内核 Auto');
+    root.querySelectorAll('.profiles button').forEach(b=>b.disabled=!status||busy);
+    root.querySelectorAll('.single').forEach(b=>b.disabled=!status?.running||busy);
     root.querySelectorAll('.node').forEach(b=>b.disabled=!status||busy||b.dataset.blocked==='true');
     refresh.disabled=refreshing;
   }
+  const make=(tag,cls,value)=>{
+    const el=hostDocument.createElement(tag);
+    el.className=cls;
+    if(value!==undefined)text(el,value);
+    return el;
+  };
+  function button(label,fn,cls='minor'){
+    const b=make('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;
+  }
+  let currentRegion='',page=0,visibleTab='nodes',lastList='',lastRegions='';
+  const pageSize=48;
+  function resetList(){page=0;renderNodes();}
   function renderNodes(){
-    const list=q('.node-list');list.replaceChildren();
-    if(!status){const empty=hostDocument.createElement('p');empty.className='empty';text(empty,'请登录 UFI 后刷新状态');list.append(empty);return;}
-    const needle=search.value.trim().toLocaleLowerCase();
-    const items=[{id:'Auto',name:'自动选择',type:'',delay:null},...status.nodes.filter(n=>{
+    const list=q('.node-list');
+    if(!status){list.replaceChildren(make('p','empty','请登录 UFI 后刷新状态'));return;}
+    const needle=search.value.trim().toLowerCase();
+    const index=Number(filter.value);
+    const nodes=status.nodes.filter(n=>{
       if(!policy)return true;
-      const index=Number(filter.value);
       if(index===policy.groups.length+1)return blocked(n);
-      return !blocked(n)&&(!index||group(n)===policy.groups[index-1].name);
-    })].filter(n=>n.id==='Auto'||!needle||n.name.toLocaleLowerCase().includes(needle));
-    for(const n of items){
-      const b=hostDocument.createElement('button');b.type='button';b.className='node';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(n.id===status.selectedId));b.dataset.blocked=String(blocked(n));b.disabled=isBusy()||blocked(n);
-      const radio=hostDocument.createElement('span');radio.className='radio';radio.setAttribute('aria-hidden','true');
-      const detail=hostDocument.createElement('span'),name=hostDocument.createElement('span');name.className='node-name';text(name,n.name);detail.append(name);
-      const sub=hostDocument.createElement('span');sub.className='node-sub';sub.style.display='block';
-      const active=n.id!=='Auto'&&n.id===status.activeId;
-      text(sub,n.id==='Auto'?'使用内核 Auto，暂停组内故障切换':(active?'正在使用':String(n.type).toUpperCase()));detail.append(sub);
-      const delay=hostDocument.createElement('span');delay.className='node-delay';
-      if(n.id==='Auto'){text(delay,status.selectedId==='Auto'?'已选择':'推荐');}
-      else if(n.delay!==null&&n.alive!==false){text(delay,n.delay+' ms');}
-      else {text(delay,n.alive===false?'暂不可用':'未测速');delay.classList.add('unavailable');}
-      b.append(radio,detail,delay);b.addEventListener('click',()=>{if(n.id!==status.selectedId)submit('select',{id:n.id});});
-      b.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=Array.from(list.querySelectorAll('button:not(:disabled)'));const i=buttons.indexOf(b);buttons[(i+(e.key==='ArrowDown'?1:buttons.length-1))%buttons.length]?.focus();}});
-      list.append(b);
+      return !blocked(n)&&(!index||group(n)===policy.groups[index-1]?.name);
+    }).filter(n=>!needle||n.name.toLowerCase().includes(needle));
+    const counts=new Map();
+    for(const n of nodes){
+      n.region??=logic.region(n.name);
+      counts.set(n.region,(counts.get(n.region)||0)+1);
     }
-    if(items.length===1){const empty=hostDocument.createElement('p');empty.className='empty';text(empty,'没有找到匹配的节点');list.append(empty);}
+    if(currentRegion&&!counts.has(currentRegion))currentRegion='';
+    const regionKey=JSON.stringify([currentRegion,...counts]);
+    if(lastRegions!==regionKey){
+      lastRegions=regionKey;
+      const regions=q('.regions');regions.replaceChildren();
+      for(const [label,count] of [['',nodes.length],...counts]){
+        const b=button('',()=>{currentRegion=label;resetList();},'region');
+        b.append(make('span','',label||'全部地区'),make('small','',count));
+        b.setAttribute('aria-pressed',String(label===currentRegion));
+        regions.append(b);
+      }
+    }
+    const all=logic.sortNodes(nodes.filter(n=>!currentRegion||n.region===currentRegion),q('.sort').value);
+    const pages=Math.max(1,Math.ceil(all.length/pageSize));
+    page=Math.min(page,pages-1);
+    const items=all.slice(page*pageSize,(page+1)*pageSize);
+    const key=JSON.stringify([currentRegion,index,needle,q('.sort').value,page,pages,all.length,items,status.activeId,status.selectedId]);
+    if(lastList===key)return;
+    lastList=key;
+    list.replaceChildren();
+    const pager=q('.pager');pager.hidden=pages===1;
+    text(q('.page-number'),(page+1)+' / '+pages);
+    q('.previous').disabled=!page;q('.next').disabled=page>=pages-1;
+    text(q('.matches'),all.length+' 个节点');
+    for(const n of items){
+      const row=make('div','node-row');
+      const b=button('',()=>{if(n.id!==status.selectedId)submit('select',{id:n.id});},'node');
+      b.setAttribute('aria-pressed',String(n.id===status.selectedId));
+      b.dataset.blocked=String(blocked(n));b.disabled=isBusy()||blocked(n);
+      const detail=make('span','node-detail');detail.title=n.name;
+      detail.append(make('span','node-name',n.name),make('span','node-sub',
+        [n.region,n.type.toUpperCase(),n.id===status.activeId?'当前出口':''].filter(Boolean).join(' · ')));
+      const ok=n.delay>0&&n.alive!==false;
+      const delay=make('span','node-delay '+(!ok?'unavailable':n.delay>500?'slow':''),ok?n.delay+' ms':n.alive===false?'超时':'未测');
+      b.append(make('span','radio'),detail,delay);
+      const probe=button('测速',()=>submit('probe-node',{id:n.id}),'single');
+      probe.setAttribute('aria-label','测速 '+n.name);probe.disabled=!status.running||isBusy();
+      row.append(b,probe);list.append(row);
+    }
+    if(!items.length)list.append(make('p','empty','没有匹配的节点，请调整筛选条件'));
+  }
+  q('.previous').onclick=()=>{page--;renderNodes();q('.node-list').scrollTop=0;};
+  q('.next').onclick=()=>{page++;renderNodes();q('.node-list').scrollTop=0;};
+  q('.sort').onchange=resetList;
+  q('.auto').onclick=()=>submit('select',{id:'Auto'});
+  async function loadProfiles(){
+    const list=q('.profiles');
+    try{
+      const profiles=await bridge.profiles();
+      list.replaceChildren();
+      for(const p of profiles){
+        const row=make('div','profile-row');
+        row.append(make('strong','',p.name));
+        if(p.active)row.append(make('span','active-badge','使用中'));
+        row.append(button(p.active?'立即更新':'切换',()=>submit('profile-use',{id:p.id})));
+        if(!p.active)row.append(button('移除',()=>{
+          if(globalThis.confirm('移除订阅「'+p.name+'」？'))submit('profile-remove',{id:p.id});
+        },'remove'));
+        list.append(row);
+      }
+      if(!profiles.length)list.append(make('p','empty','先添加订阅，再点击切换'));
+      renderControls();
+    }catch(_){list.replaceChildren(make('p','empty','读取订阅失败，请检查 vpnwatch 版本。'));}
+  }
+  async function loadEvents(){
+    const list=q('.events');
+    const names={switch:'故障切换',scheduled:'定时更新',subscription:'订阅更新',retry:'候选不可用'};
+    try{
+      const events=await bridge.events();list.replaceChildren();
+      for(const e of events){
+        const row=make('div','event-row');
+        const details=make('div','');
+        details.append(make('strong','',names[e.kind]||'后台任务'),make('p','',e.from+(e.to?' → '+e.to:'')));
+        if(e.code)details.append(make('p','reason',e.kind==='retry'?'本轮未找到可用备选，保留原节点。':logic.safeMessage(e.code)));
+        row.append(make('time','',formatDate(e.at)),details,make('span',e.code?'reason':'active-badge',e.code?'失败':'成功'));
+        list.append(row);
+      }
+      if(!events.length)list.append(make('p','empty','尚无事件。发生自动切换或更新订阅后会显示记录。'));
+    }catch(_){list.replaceChildren(make('p','empty','无法读取运行记录，请稍后再试。'));}
   }
   function formatDate(input){if(!input)return'尚未更新';const date=new Date(input);return Number.isNaN(date.getTime())?'已更新':date.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});}
   function render(){
@@ -121,7 +236,9 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     q('.connection').classList.toggle('running',status.running);
     text(q('.state-text'),pending?'正在处理':logic.STATES[status.state]);
     text(q('.state-help'),status.state==='error'?'网关未就绪，请检查启动状态和配置校验。':status.running?'VPN 服务运行中，可用全部测速检查节点。':status.desiredEnabled?'设备正在恢复 VPN 连接':'设备使用原来的网络转发方式');
-    text(q('.route-name'),status.running?logic.displayNode(status):'—');
+    const active=status.nodes.find(n=>n.id===status.activeId);
+    const ms=active?.delay>0&&active.alive!==false?' · '+active.delay+' ms':'';
+    text(q('.route-name'),status.running?logic.displayNode(status)+ms:'—');
     text(q('.count'),String(status.nodes.length));
     text(q('.subscription-host'),status.subscription.configured?(status.subscription.host||'已保存订阅'):'尚未保存');
     text(q('.subscription-time'),formatDate(status.subscription.updatedAt));
@@ -131,7 +248,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     else {text(q('.job-line'),j&&j.status==='succeeded'?'最近一次操作已完成':j&&j.status==='failed'?logic.jobFailureMessage(j):'');}
     renderNodes();renderControls();
   }
-  function schedule(ms){clearTimeout(pollTimer);if(!destroyed)pollTimer=setTimeout(()=>read(false),ms);}
+  function schedule(ms){clearTimeout(pollTimer);if(!destroyed&&!hostDocument.hidden)pollTimer=setTimeout(()=>read(false),ms);}
   async function read(manual=false){
     if(refreshing)return;
     refreshing=true;renderControls();
@@ -139,6 +256,8 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       const initial=!status;
       status=logic.cleanStatus(await bridge.status());
       if(initial)loadPolicy();
+      if((manual||pending||initial||status.job?.id!==lastJob)&&visibleTab==='subscription'&&status.job?.status!=='running')loadProfiles();
+      if(visibleTab==='events')loadEvents();
       showError('');
       if(status.job&&status.job.status!=='running'&&status.job.id!==lastJob){
         lastJob=status.job.id;
@@ -147,7 +266,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       if(status.job&&status.job.status==='failed')showError(logic.jobFailureMessage(status.job));
       if(pending&&Date.now()-pendingSince>120000){pending=false;showError('设备仍在处理，请稍后点击刷新查看结果。');}
       if(status.message)showNotice(status.message);
-      render();schedule(isBusy()?1800:15000);
+      render();schedule(isBusy()?2500:60000);
     }catch(e){
       pending=false;clearTimeout(pollTimer);showError(logic.safeMessage(e.message));
       if(!status){text(q('.state-text'),'等待读取');text(q('.state-help'),'请确认 UFI 已登录。15 秒后自动重试。');renderNodes();}
@@ -156,21 +275,38 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   }
   async function submit(action,data){
     if(!status||isBusy())return;
+    clearTimeout(pollTimer);
     pending=true;pendingSince=Date.now();showError('');showNotice('');renderControls();
     try{
-      await bridge.request(status,action,data);
-      if(action==='update-subscription')url.value='';
+      const result=await bridge.request(status,action,data);
+      if(result.job)status.job=result.job;
+      if(action==='profile-add'){url.value='';profileName.value='';}
       schedule(250);render();
-    }catch(e){pending=false;showError(logic.safeMessage(e.message));renderControls();}
+    }catch(e){pending=false;showError(logic.safeMessage(e.message));renderControls();schedule(15000);}
   }
+  function expand(open){
+    host.toggleAttribute('data-expanded',open);
+    q('.expand').setAttribute('aria-pressed',String(open));
+    text(q('.expand'),open?'收起':'展开');
+  }
+  q('.expand').onclick=()=>expand(!host.hasAttribute('data-expanded'));
+  root.addEventListener('keydown',e=>{if(e.key==='Escape')expand(false);});
   refresh.addEventListener('click',()=>{showNotice('');read(true);});
   power.addEventListener('click',()=>submit('set-enabled',{enabled:!status.desiredEnabled}));
-  search.addEventListener('input',renderNodes);url.addEventListener('input',renderControls);
-  q('.update').addEventListener('click',()=>submit('update-subscription',{url:url.value.trim()}));
-  q('.reuse').addEventListener('click',()=>submit('update-subscription',{url:''}));
-  function selectTab(which){for(const name of['nodes','subscription','policy']){q('#'+name+'-tab').setAttribute('aria-selected',String(name===which));q('#'+name+'-section').hidden=name!==which;}}
-  q('#policy-tab').addEventListener('click',()=>{selectTab('policy');if(!policy)loadPolicy();});
-  q('#nodes-tab').addEventListener('click',()=>selectTab('nodes'));q('#subscription-tab').addEventListener('click',()=>selectTab('subscription'));
+  profileName.addEventListener('input',renderControls);search.addEventListener('input',resetList);url.addEventListener('input',renderControls);
+  q('.update').addEventListener('click',()=>submit('profile-add',{id:profileName.value.trim(),url:url.value.trim()}));
+  const tabs=['nodes','subscription','policy','events'];
+  function selectTab(which){
+    visibleTab=which;
+    for(const name of tabs){
+      q('#'+name+'-tab').setAttribute('aria-selected',String(name===which));
+      q('#'+name+'-section').hidden=name!==which;
+    }
+    if(which==='subscription')loadProfiles();
+    if(which==='events')loadEvents();
+    if(which==='policy'&&!policy)loadPolicy();
+  }
+  for(const tab of tabs)q('#'+tab+'-tab').addEventListener('click',()=>selectTab(tab));
   hostDocument.addEventListener('visibilitychange',()=>{if(hostDocument.hidden)clearTimeout(pollTimer);else read(false);});
   read(false);
   return {host,root,refresh:()=>read(true),destroy(){destroyed=true;clearTimeout(pollTimer);host.remove();}};

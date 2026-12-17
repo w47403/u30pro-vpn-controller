@@ -16,6 +16,7 @@ type Group struct {
 	Match []string `json:"match"`
 }
 type Policy struct {
+	Minutes  int      `json:"minutes,omitempty"`
 	Hours    int      `json:"hours"`
 	Failover bool     `json:"failover"`
 	Groups   []Group  `json:"groups"`
@@ -23,7 +24,7 @@ type Policy struct {
 }
 
 func (p Policy) valid() bool {
-	if p.Hours < 0 || p.Hours > 168 || len(p.Groups) > 64 || (p.Failover && len(p.Groups) == 0) {
+	if p.Minutes < 0 || p.Minutes > 15 || p.Hours < 0 || p.Hours > 168 || len(p.Groups) > 64 || (p.Failover && len(p.Groups) == 0) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -105,15 +106,24 @@ func (m *Manager) SavePolicy(p Policy) error {
 }
 
 type Watch struct {
-	current  string
-	failures int
-	retry    time.Time
-	cursor   int
+	current   string
+	failures  int
+	retry     time.Time
+	cursor    int
+	interval  int
+	exhausted bool
 }
 
 func (w *Watch) due(now time.Time, s State, p Policy) bool {
 	last, _ := time.Parse(time.RFC3339, s.UpdatedAt)
 	return p.Hours > 0 && s.SubscriptionURL != "" && !now.Before(w.retry) && !now.Before(last.Add(time.Duration(p.Hours)*time.Hour))
+}
+
+func (w *Watch) Delay() time.Duration {
+	if w.failures > 0 || w.interval < 1 {
+		return time.Minute
+	}
+	return time.Duration(w.interval) * time.Minute
 }
 
 type measureFunc func(context.Context, string) (bool, error)
@@ -129,6 +139,7 @@ func (w *Watch) replacement(ctx context.Context, s State, p Policy, measure meas
 		w.current = s.SelectedID
 		w.failures = 0
 		w.cursor = 0
+		w.exhausted = false
 	}
 	if p.accepts(group, s.SelectedID, s.Nodes) {
 		ok, e := measure(ctx, s.SelectedID)
@@ -172,9 +183,11 @@ func (m *Manager) Tick(w *Watch) (string, error) {
 	if e != nil {
 		return "", e
 	}
+	w.interval = p.Minutes
 	due := w.due(m.Now(), s, p)
 	if !due && (!s.DesiredEnabled || p.groupFor(s) == "") {
 		w.current = ""
+		w.failures = 0
 		return "idle", nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
@@ -185,14 +198,21 @@ func (m *Manager) Tick(w *Watch) (string, error) {
 		if !ok {
 			return "", fail("control_failed")
 		}
-		snap, err := c.Snapshot(ctx)
-		if err != nil || !snap.Running || snap.Selected != s.SelectedID {
+		// A healthy tick needs just the selector, not every provider and its delay history.
+		var vpn struct {
+			Now string `json:"now"`
+		}
+		err := c.call(ctx, "GET", "/proxies/VPN", nil, &vpn)
+		if err != nil || vpn.Now != s.SelectedID {
 			w.current = ""
 			return "", fail("control_failed")
 		}
 		id = w.replacement(ctx, s, p, c.measure)
 	}
-	if id == "" && !due {
+	if w.failures < 2 {
+		w.exhausted = false
+	}
+	if id == "" && !due && (w.failures < 2 || w.exhausted) {
 		return "checked", nil
 	}
 	// Never hold the manager lock during the periodic probes. Revalidate before writing.
@@ -216,7 +236,7 @@ func (m *Manager) Tick(w *Watch) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	if latest.SelectedID != s.SelectedID || latest.DesiredEnabled != s.DesiredEnabled || latest.UpdatedAt != s.UpdatedAt {
+	if latest.SelectedID != s.SelectedID || latest.DesiredEnabled != s.DesiredEnabled || latest.SubscriptionURL != s.SubscriptionURL || latest.UpdatedAt != s.UpdatedAt {
 		return "", fail("busy")
 	}
 	if id != "" {
@@ -224,11 +244,19 @@ func (m *Manager) Tick(w *Watch) (string, error) {
 		if group != p.groupFor(s) || !policy.accepts(group, id, latest.Nodes) {
 			return "", fail("busy")
 		}
-		return "switched", m.perform(ctx, Request{Action: "select", ID: id})
+		err := m.perform(ctx, Request{Action: "select", ID: id})
+		m.record("switch", nodeLabel(latest, latest.SelectedID), nodeLabel(latest, id), err)
+		return "switched", err
+	}
+	if w.failures >= 2 && !w.exhausted {
+		m.record("retry", nodeLabel(latest, latest.SelectedID), "", fail("probe_failed"))
+		w.exhausted = true
 	}
 	if w.due(m.Now(), latest, policy) {
 		w.retry = m.Now().Add(30 * time.Minute)
-		return "updated", m.updateWithPolicy(ctx, "", latest, &policy)
+		err := m.updateWithPolicy(ctx, "", latest, &policy)
+		m.record("scheduled", m.activeLabel(), "", err)
+		return "updated", err
 	}
 	return "idle", nil
 }

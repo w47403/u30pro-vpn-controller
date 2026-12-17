@@ -3,6 +3,8 @@ function createVPNLogic(forge, randomBytes) {
   const LABEL = 'u30pro-vpn-web-v1';
   const STATES = Object.freeze({running:'运行中',stopped:'已关闭',starting:'正在连接',error:'需要处理',busy:'正在处理'});
   const SAFE_MESSAGES = Object.freeze({
+    duplicate_profile:'订阅名称或链接已存在。',profile_limit:'最多保存 16 个订阅。',
+    probe_failed:'测速未完成，请重试。',
     AUTH_REQUIRED:'请先在 UFI 页面登录，再点击刷新。',
     BRIDGE_ERROR:'暂时无法连接管理服务，请确认 UFI 已登录后重试。',
     INVALID_STATUS:'管理服务返回了无法识别的状态，请点击刷新。',
@@ -27,6 +29,7 @@ function createVPNLogic(forge, randomBytes) {
     job_interrupted:'上次操作被中断，请刷新查看恢复结果。'
   });
   const SERVER_JOB_CODES=Object.freeze({
+    '订阅名称或链接已存在':'duplicate_profile','最多保存 16 个订阅':'profile_limit',
     '需要 UFI Root 权限':'root_required','管理组件尚未初始化':'not_initialized',
     '请先添加有效订阅，再开启 VPN':'not_configured',
     '正在处理上一项操作，请稍后重试':'busy','请求无效或已过期，请刷新页面后重试':'invalid_request',
@@ -80,7 +83,38 @@ function createVPNLogic(forge, randomBytes) {
     return s;
   }
   function displayNode(status) { const n=status.nodes.find(n=>n.id===status.activeId)||status.nodes.find(n=>n.id===status.selectedId); return n?n.name:status.selectedId==='Auto'?'自动选择':'等待连接'; }
+  const regions=[
+    ['日本',/🇯🇵|日本|东京|東京|大阪|名古屋|福冈|japan|tokyo|osaka|\bjp(?=\d|\b)/i],
+    ['香港',/🇭🇰|香港|港岛|hong[ -]?kong|\bhk(?=\d|\b)/i],
+    ['台湾',/🇹🇼|台湾|台灣|台北|臺北|台中|taiwan|taipei|\btw(?=\d|\b)/i],
+    ['新加坡',/🇸🇬|新加坡|狮城|新国|singapore|\bsg(?=\d|\b)/i],
+    ['美国',/🇺🇸|美国|美國|洛杉矶|纽约|西雅图|硅谷|圣何塞|united states|los angeles|\busa?(?=\d|\b)/i],
+    ['韩国',/🇰🇷|韩国|韓國|首尔|korea|seoul|\bkr(?=\d|\b)/i],
+    ['英国',/🇬🇧|英国|伦敦|london|united kingdom|\b(uk|gb)(?=\d|\b)/i],
+    ['德国',/🇩🇪|德国|法兰克福|germany|frankfurt|\bde(?=\d|\b)/i],
+    ['澳大利亚',/🇦🇺|澳大利亚|澳洲|悉尼|australia|sydney|\bau(?=\d|\b)/i],
+    ['加拿大',/🇨🇦|加拿大|温哥华|canada|\bca(?=\d|\b)/i],
+    ['荷兰',/🇳🇱|荷兰|阿姆斯特丹|netherlands|\bnl(?=\d|\b)/i],
+    ['法国',/🇫🇷|法国|巴黎|france|\bfr(?=\d|\b)/i],
+    ['马来西亚',/🇲🇾|马来西亚|吉隆坡|malaysia|\bmy(?=\d|\b)/i],
+    ['印度',/🇮🇳|印度(?!尼西亚)|孟买|\bindia\b/i],
+    ['泰国',/🇹🇭|泰国|曼谷|thailand/i],['俄罗斯',/🇷🇺|俄罗斯|莫斯科|russia/i],
+    ['土耳其',/🇹🇷|土耳其|turkey/i],['越南',/🇻🇳|越南|vietnam/i],
+    ['巴西',/🇧🇷|巴西|brazil/i],['印度尼西亚',/🇮🇩|印尼|印度尼西亚|indonesia/i]
+  ];
+  function region(name){
+    return regions.find(([,pattern])=>pattern.test(name))?.[0]||name.match(/[🇦-🇿]{2}/u)?.[0]||'其他';
+  }
+  function sortNodes(nodes,order){
+    if(order==='source')return nodes;
+    const rank=n=>n.alive===false?2:n.delay>0?0:1;
+    return nodes.slice().sort((a,b)=>order==='name'?a.name.localeCompare(b.name,'zh-CN',{numeric:true}):
+      rank(a)-rank(b)||(rank(a)===0?(a.delay-b.delay)*(order==='desc'?-1:1):0));
+  }
   function validateAction(action, data) {
+    if (action==='profile-add' && typeof data.id==='string' && data.id.trim() && [...data.id].length<=40 && !data.id.includes('://') && typeof data.url==='string' && /^https:\/\//i.test(data.url) && data.url.length<=8192) return {id:data.id.trim(),url:data.url};
+    if (['profile-use','profile-remove'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
+    if (action==='probe-node' && typeof data.id==='string' && /^n-[a-f0-9]{16,64}$/.test(data.id))return {id:data.id};
     if (action==='probe-nodes') return {};
     if (action==='set-enabled' && typeof data.enabled==='boolean') return {enabled:data.enabled};
     if (action==='select' && typeof data.id==='string' && (data.id==='Auto'||/^n-[a-f0-9]{8,128}$/.test(data.id))) return {id:data.id};
@@ -107,6 +141,8 @@ function createVPNLogic(forge, randomBytes) {
   function createBridge(rootShell, options={}) {
     let offset=0;
     return {
+      async profiles(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch profiles',5000)).items;},
+      async events(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch events',5000)).items;},
       async policy(){
         const reply=await rootShell('/data/adb/u30pro-vpn/vpnwatch show',5000);
         if(!reply?.success)throw Error('BRIDGE_ERROR');
@@ -124,10 +160,11 @@ function createVPNLogic(forge, randomBytes) {
       async request(status,action,data){
         const payload=envelope(status.publicKeyPem,action,data,Date.now()+offset);
         if(!/^[A-Za-z0-9_-]+$/.test(payload)) throw new Error('ENCRYPTION_UNAVAILABLE');
-        const raw=unwrap(await rootShell("/data/adb/u30pro-vpn/webctl request '"+payload+"'",15000));
+        const tool=action.startsWith('profile-')?'vpnwatch':'webctl';
+        const raw=unwrap(await rootShell("/data/adb/u30pro-vpn/"+tool+" request '"+payload+"'",15000));
         return raw;
       }
     };
   }
-  return Object.freeze({STATES,safeMessage,jobFailureMessage,unwrap,cleanStatus,displayNode,validateAction,envelope,createBridge});
+  return Object.freeze({region,sortNodes,STATES,safeMessage,jobFailureMessage,unwrap,cleanStatus,displayNode,validateAction,envelope,createBridge});
 }

@@ -9,3 +9,74 @@
 .policy-message{font-size:13px}
 .node[data-blocked=true]{cursor:default}
 @media(max-width:430px){.tabs{gap:12px}.tab{gap:4px;font-size:13px}}
+
+/* Desktop layout follows the width of the UFI panel, including narrow embeds. */
+:host{container-type:inline-size}
+.panel{max-width:1100px;border-radius:16px}
+[hidden]{display:none!important}
+.connection{padding:16px 24px;grid-template-columns:86px minmax(0,1fr);gap:22px;margin-bottom:12px}
+.power{width:66px;height:66px}
+.power svg{width:31px;height:31px}
+.tools,.add-profile{display:grid;grid-template-columns:minmax(140px,1fr) minmax(130px,180px) 148px auto;gap:10px;align-items:center;margin-bottom:16px}
+.tools select,.tools .search,.tools .search input,.probe{margin:0;height:40px;min-width:0;font:inherit;font-size:13px}
+.tools select{width:100%;padding:0 10px;border:1px solid #D8E2ED;border-radius:9px;color:var(--ink);background:white}
+.tools .probe{background:var(--blue);color:white;font-weight:600}
+.workspace{display:grid;grid-template-columns:156px minmax(0,1fr);gap:18px}
+.regions{background:#f4f7fb;padding:6px;border-radius:12px;align-self:start;max-height:490px;overflow:auto}
+.region,.minor,.single,.remove,.pager button,.auto{background:transparent;border:0;font-size:13px;color:var(--blue);border-radius:7px;padding:7px 10px}
+.region{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#4c6077;margin:2px 0}
+.region small{font-size:12px;font-variant-numeric:tabular-nums}
+.region[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 4px #17304b18;font-weight:650}
+.list-heading,.pager,.profile-row,.event-row{display:flex;align-items:center;gap:10px}
+.list-heading{justify-content:space-between;font-size:12px;color:#607389;margin:0 0 6px}
+.auto:disabled{color:var(--teal);cursor:default;opacity:1}
+.pager{justify-content:center;margin-top:8px;font-size:12px}
+.node-list{max-height:448px;scrollbar-gutter:stable}
+.node-row{display:grid;grid-template-columns:minmax(0,1fr) 60px;align-items:center;border-bottom:1px solid #eaf0f5}
+.node-row:last-child{border:0}
+.node-row:has(.node[aria-pressed=true]){background:#edf5ff}
+.node-row .node{border:0;background:transparent;padding:9px 12px}
+.node-row:hover,.region:hover,.minor:hover,.single:hover,.auto:hover{background:#f4f8fd}
+.node[aria-pressed=true] .radio{border:5px solid var(--blue)}
+.node-name,.node-sub{display:block}
+.node-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.node-detail{min-width:0}
+.node-delay{font-weight:600}
+.node-delay.slow{color:#a36714}
+.single{margin-right:6px;padding:8px 4px}
+.add-profile{grid-template-columns:1fr 2fr auto;margin:18px 0 0}
+.profile-row,.event-row{padding:12px 0;border-bottom:1px solid #e4ebf3;overflow-wrap:anywhere}
+.profile-row strong,.event-row div{flex:1;min-width:0;font-size:13px}
+.active-badge{font-size:12px;background:#e4f6f0;color:#09654f;padding:3px 8px;border-radius:6px}
+.minor{background:#edf4ff}
+.remove,.reason{color:#ad4736}
+.event-row time,.event-row p{font-size:12px;color:#62748a}
+.event-row p.reason{color:#ad4736}
+.event-row time{font-variant-numeric:tabular-nums;max-width:110px}
+@container (max-width:720px){
+  .workspace{display:block}
+  .regions{display:flex;gap:3px;padding:3px;margin-bottom:6px}
+  .region{width:auto;white-space:nowrap}
+  .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+  .tools .group-filter{grid-row:2;grid-column:1}
+  .add-profile{grid-template-columns:1fr}
+  .tabs{justify-content:space-between;gap:4px;padding:0 14px}
+  .tab{gap:4px;font-size:13px}
+  .section{padding:14px}
+  .connection{margin:0 12px 10px;padding:14px;grid-template-columns:70px minmax(0,1fr);gap:14px}
+  .route{display:block}.route-name{display:block;overflow-wrap:anywhere}
+  .node-row{grid-template-columns:minmax(0,1fr) 46px}
+  .node-row .node{gap:5px;padding:10px 7px}
+  .node-name{white-space:normal}
+  .node-list{scrollbar-gutter:auto}
+  .event-row time{max-width:64px}
+}
+.expand{margin-left:auto;background:none;border:0;color:#526d8c;font-size:13px;padding:8px}
+:host([data-expanded]){position:fixed;inset:0;z-index:2147483646;background:#e8eef5;overflow:auto;padding:0 16px;overscroll-behavior:contain}
+:host([data-expanded]) .node-list{max-height:max(360px,calc(100dvh - 420px))}
+@container (max-width:430px){
+  .header{gap:3px;padding:14px 10px}
+  .subtitle,.device-icon{display:none}
+  .brand h2{font-size:16px}
+  .refresh,.expand{padding:6px}
+}

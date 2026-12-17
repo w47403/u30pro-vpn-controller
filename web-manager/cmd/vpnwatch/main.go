@@ -19,6 +19,30 @@ func run() error {
 		return fmt.Errorf("invalid_request")
 	}
 	switch os.Args[1] {
+	case "profiles", "events":
+		var list any
+		var err error
+		if os.Args[1] == "profiles" {
+			list, err = m.Profiles()
+		} else {
+			list, err = m.Events()
+		}
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": list})
+	case "request", "worker":
+		if len(os.Args) != 3 {
+			return fmt.Errorf("invalid_request")
+		}
+		if os.Args[1] == "worker" {
+			return m.Worker(os.Args[2])
+		}
+		reply, err := m.Queue(os.Args[2])
+		if err != nil {
+			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
+		}
+		return json.NewEncoder(os.Stdout).Encode(reply)
 	case "show":
 		p, e := m.Policy()
 		if e != nil {
@@ -66,7 +90,7 @@ func run() error {
 			if result != "checked" && result != "idle" {
 				_ = os.WriteFile(manager.BasePath+"/web/watch-last", []byte(time.Now().UTC().Format(time.RFC3339)+" "+result+"\n"), 0600)
 			}
-			time.Sleep(time.Minute)
+			time.Sleep(w.Delay())
 		}
 	}
 	return fmt.Errorf("invalid_request")

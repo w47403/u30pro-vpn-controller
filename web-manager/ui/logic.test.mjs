@@ -42,4 +42,18 @@ await mockBridge.savePolicy(prefs);
 const saved=await mockBridge.policy();
 test('Policy supports Unicode and shell metacharacters as literal data',()=>assert.equal(JSON.stringify(saved),JSON.stringify(prefs)));
 test('Full probe has no caller-supplied target',()=>assert.equal(JSON.stringify(logic.validateAction('probe-nodes',{url:'unused'})),'{}'));
+test('Region matching recognises names, codes and flags',()=>{
+ for(const [name,expected] of [['JP08','日本'],['🇭🇰01','香港'],['新加坡','新加坡'],['US 03','美国'],['未知','其他']])assert.equal(logic.region(name),expected);
+});
+test('Both delay orders put missing and failed measurements last',()=>{
+ const nodes=[{delay:null},{delay:40},{delay:5,alive:false},{delay:10}];
+ assert.equal(logic.sortNodes(nodes,'asc').map(n=>n.delay).join(','),'10,40,,5');
+ assert.equal(logic.sortNodes(nodes,'desc').map(n=>n.delay).join(','),'40,10,,5');
+});
+await bridge.request(status,'profile-add',{id:'备用',url:'https://example.org/private?token=secret'});
+test('Profile credentials only reach the encrypted worker',()=>{
+ const m=commands.at(-1).match(/^\/data\/adb\/u30pro-vpn\/vpnwatch request '([A-Za-z0-9_-]+)'$/);
+ assert.ok(m);assert.equal(decrypt(m[1]).id,'备用');
+ assert.throws(()=>logic.validateAction('profile-use',{id:'unknown'}),/INVALID_INPUT/);
+});
 console.log(JSON.stringify({passed,realDeviceCalls:0}));
