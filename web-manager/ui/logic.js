@@ -5,6 +5,10 @@ function createVPNLogic(forge, randomBytes) {
   const SAFE_MESSAGES = Object.freeze({
     duplicate_profile:'订阅名称或链接已存在。',profile_limit:'最多保存 16 个订阅。',
     probe_failed:'测速未完成，请重试。',
+    route_invalid:'规则格式无效或重复，请检查域名和 IPv4 网段。',
+    route_conflict:'另一列表已有相同规则，请先移除原规则。',
+    route_stale:'设备上的规则已变化，请重新读取后再编辑。',
+    route_unavailable:'设备尚未安装分流规则文件。',
     AUTH_REQUIRED:'请先在 UFI 页面登录，再点击刷新。',
     BRIDGE_ERROR:'暂时无法连接管理服务，请确认 UFI 已登录后重试。',
     INVALID_STATUS:'管理服务返回了无法识别的状态，请点击刷新。',
@@ -112,6 +116,9 @@ function createVPNLogic(forge, randomBytes) {
       rank(a)-rank(b)||(rank(a)===0?(a.delay-b.delay)*(order==='desc'?-1:1):0));
   }
   function validateAction(action, data) {
+    if(action==='routes-save'&&['reject','vpn','direct','all'].includes(data.bucket)&&Array.isArray(data.lines)&&data.lines.length<=128&&data.lines.every(line=>typeof line==='string')&&typeof data.revision==='string'){
+      return {routes:{bucket:data.bucket,revision:data.revision,lines:data.lines}};
+    }
     if (action==='profile-add' && typeof data.id==='string' && data.id.trim() && [...data.id].length<=40 && !data.id.includes('://') && typeof data.url==='string' && /^https:\/\//i.test(data.url) && data.url.length<=8192) return {id:data.id.trim(),url:data.url};
     if (['profile-use','profile-remove'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
     if (action==='probe-node' && typeof data.id==='string' && /^n-[a-f0-9]{16,64}$/.test(data.id))return {id:data.id};
@@ -141,6 +148,12 @@ function createVPNLogic(forge, randomBytes) {
   function createBridge(rootShell, options={}) {
     let offset=0;
     return {
+      async routes(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch routes',5000)).items;},
+      async saveRoutes(status,edit){
+        const payload=envelope(status.publicKeyPem,'routes-save',edit,Date.now()+offset);
+        if(!/^[A-Za-z0-9_-]{1,24576}$/.test(payload))throw Error('INVALID_INPUT');
+        return unwrap(await rootShell("/data/adb/u30pro-vpn/vpnwatch routes-save '"+payload+"'",15000)).items;
+      },
       async profiles(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch profiles',5000)).items;},
       async events(){return unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch events',5000)).items;},
       async policy(){

@@ -21,13 +21,14 @@ type Envelope struct {
 	Data string `json:"data"`
 }
 type Request struct {
-	V        int    `json:"v"`
-	IssuedAt int64  `json:"issuedAt"`
-	Nonce    string `json:"nonce"`
-	Action   string `json:"action"`
-	Enabled  *bool  `json:"enabled,omitempty"`
-	ID       string `json:"id,omitempty"`
-	URL      string `json:"url,omitempty"`
+	Routes   *RouteEdit `json:"routes,omitempty"`
+	V        int        `json:"v"`
+	IssuedAt int64      `json:"issuedAt"`
+	Nonce    string     `json:"nonce"`
+	Action   string     `json:"action"`
+	Enabled  *bool      `json:"enabled,omitempty"`
+	ID       string     `json:"id,omitempty"`
+	URL      string     `json:"url,omitempty"`
 }
 type State struct {
 	Schema          int                 `json:"schema"`
@@ -107,6 +108,14 @@ func SafeError(code string) ErrorResult {
 	messages := map[string]string{"root_required": "需要 UFI Root 权限", "not_initialized": "管理组件尚未初始化", "busy": "正在处理上一项操作，请稍后重试", "invalid_request": "请求无效或已过期，请刷新页面后重试", "replayed_request": "请求已处理，请刷新页面", "download_failed": "订阅下载失败，已保留原配置", "invalid_subscription": "订阅格式或节点验证失败，已保留原配置", "apply_failed": "节点应用失败，已恢复原配置", "rollback_failed": "恢复未完成，请查看运行状态后重试", "invalid_node": "该节点已不存在，请刷新列表", "control_failed": "VPN 开关操作未完成，请刷新状态", "storage_failed": "设备保存失败", "insecure_storage": "管理目录权限异常，操作已停止", "operation_failed": "操作未完成，请刷新状态", "job_interrupted": "上次操作被中断，已尝试恢复原配置"}
 	message, ok := messages[code]
 	switch code {
+	case "route_invalid":
+		message, ok = "规则格式无效或重复", true
+	case "route_conflict":
+		message, ok = "其他列表中存在相同规则", true
+	case "route_stale":
+		message, ok = "规则已被修改，请重新读取", true
+	case "route_unavailable":
+		message, ok = "网关尚未安装分流规则文件", true
 	case "duplicate_profile":
 		message, ok = "订阅名称或链接已存在", true
 	case "profile_limit":

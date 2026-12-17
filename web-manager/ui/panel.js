@@ -4,10 +4,10 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   host.id='u30pro-vpn-panel';
   const root=host.attachShadow({mode:'open'});
   root.innerHTML=`<style>${css}</style><article class="panel" aria-label="U30 Pro VPN 管理">
-    <header class="header"><div class="brand"><span class="device-icon" aria-hidden="true">${icon('router',25)}</span><div><h2>U30 Pro VPN</h2><p class="subtitle">随身 Wi-Fi 的网络出口</p></div></div><button class="expand" type="button" aria-pressed="false">展开</button><button class="refresh" type="button" aria-label="刷新 VPN 状态">${icon('refresh',16)}<span>刷新</span></button></header>
+    <header class="header"><div class="brand"><span class="device-icon" aria-hidden="true">${icon('router',25)}</span><div><h2>U30 Pro VPN</h2><p class="subtitle">随身 Wi-Fi 的网络出口</p></div></div><a class="standalone" href="#u30-vpn">独立页</a><button class="expand" type="button" aria-pressed="false">展开</button><button class="refresh" type="button" aria-label="刷新 VPN 状态">${icon('refresh',16)}<span>刷新</span></button></header>
     <div class="connection"><div class="power-wrap"><button class="power off" type="button" aria-label="开启 VPN" disabled aria-pressed="false">${icon('power',37)}</button><span class="power-label">点击开启 VPN</span></div><div><p class="state-line" aria-live="polite"><span class="state-dot"></span><span class="state-text">正在读取</span></p><p class="state-help">正在连接设备管理服务…</p><div class="route"><span>当前出口</span><strong class="route-name">—</strong></div></div></div>
     <div class="error" role="alert" hidden><span aria-hidden="true">!</span><span class="error-text"></span></div><p class="notice" role="status" hidden></p>
-    <div class="tabs" role="tablist" aria-label="管理选项"><button class="tab" type="button" role="tab" id="nodes-tab" aria-controls="nodes-section" aria-selected="true">${icon('nodes',16)}节点<span class="count">0</span></button><button class="tab" type="button" role="tab" id="subscription-tab" aria-controls="subscription-section" aria-selected="false">${icon('subscription',16)}订阅</button><button class="tab" type="button" role="tab" id="policy-tab" aria-controls="policy-section" aria-selected="false">策略</button><button class="tab" type="button" role="tab" id="events-tab" aria-controls="events-section" aria-selected="false">记录</button></div>
+    <div class="tabs" role="tablist" aria-label="管理选项"><button class="tab" type="button" role="tab" id="nodes-tab" aria-controls="nodes-section" aria-selected="true">${icon('nodes',16)}节点<span class="count">0</span></button><button class="tab" type="button" role="tab" id="routes-tab" aria-controls="routes-section" aria-selected="false">分流</button><button class="tab" type="button" role="tab" id="subscription-tab" aria-controls="subscription-section" aria-selected="false">${icon('subscription',16)}订阅</button><button class="tab" type="button" role="tab" id="policy-tab" aria-controls="policy-section" aria-selected="false">策略</button><button class="tab" type="button" role="tab" id="events-tab" aria-controls="events-section" aria-selected="false">记录</button></div>
     <section class="section" id="nodes-section" role="tabpanel" aria-labelledby="nodes-tab">
       <div class="tools">
         <label class="search">${icon('search',17)}<input type="search" placeholder="搜索节点" aria-label="搜索节点名称" autocomplete="off"></label>
@@ -23,6 +23,26 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
           <div class="pager" hidden><button class="previous">上一页</button><span class="page-number"></span><button class="next">下一页</button></div>
         </div>
       </div>
+    </section>
+    <section class="section" id="routes-section" role="tabpanel" aria-labelledby="routes-tab" hidden>
+      <div class="node-top"><h3 class="section-title">分流规则</h3><button type="button" class="minor route-reload">重新读取</button></div>
+      <div class="route-mode">
+        <label for="route-mode">未匹配下方自定义规则时</label>
+        <select id="route-mode" disabled>
+          <option value="cn">国内直连，其他走 VPN</option>
+          <option value="vpn">全部走当前 VPN</option>
+        </select>
+        <button type="button" class="minor mode-save" disabled>应用模式</button>
+      </div>
+      <p class="field-hint">从左至右优先匹配。走 VPN 始终使用当前出口，不会更换地区。国内 DNS 策略保持不变。</p>
+      <div class="route-choices" aria-label="自定义规则优先级">
+        <button data-bucket="reject">拦截</button><button data-bucket="vpn">走 VPN</button><button data-bucket="direct">直连</button>
+      </div>
+      <label for="route-lines" class="field-label route-label">规则列表</label>
+      <textarea id="route-lines" rows="7" spellcheck="false" autocapitalize="off" disabled placeholder="example.org&#10;=api.example.com&#10;192.0.2.0/24"></textarea>
+      <p class="field-hint">每行一条，最多 128 条。example.org 含子域名，=api.example.com 只匹配该域名。支持 IPv4 地址和 CIDR 网段。清空后保存可移除本组规则。</p>
+      <div class="actions"><button class="route-save" type="button" disabled>保存当前列表</button><button class="minor route-reset" type="button" disabled>撤销编辑</button></div>
+      <p class="route-result" role="status"></p>
     </section>
     <section class="section" id="subscription-section" role="tabpanel" aria-labelledby="subscription-tab" hidden>
       <div class="subscription-meta"><div class="meta-row"><span>当前来源</span><strong class="subscription-host">尚未保存</strong></div><div class="meta-row"><span>上次更新</span><strong class="subscription-time">—</strong></div><div class="meta-row"><span>节点数量</span><strong class="subscription-count">0 个</strong></div></div>
@@ -115,7 +135,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     const action=status?.desiredEnabled?'关闭':'开启';
     power.setAttribute('aria-label',action+' VPN');text(q('.power-label'),'点击'+action+' VPN');
     q('.probe').disabled=!status?.running||busy;
-    q('.update').disabled=!status||busy||!url.value.trim()||!profileName.value.trim();
+    q('#subscription-section .update').disabled=!status||busy||!url.value.trim()||!profileName.value.trim();
     q('.auto').disabled=!status||busy||status.selectedId==='Auto';
     text(q('.auto'),status?.selectedId==='Auto'?'内核 Auto 已开启':'切换到内核 Auto');
     root.querySelectorAll('.profiles button').forEach(b=>b.disabled=!status||busy);
@@ -195,6 +215,67 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   q('.next').onclick=()=>{page++;renderNodes();q('.node-list').scrollTop=0;};
   q('.sort').onchange=resetList;
   q('.auto').onclick=()=>submit('select',{id:'Auto'});
+  const routeNames={reject:'拦截',vpn:'走 VPN',direct:'直连'};
+  const routeLines=q('#route-lines'),routeMode=q('#route-mode');
+  let routeData=null,bucket='vpn',routeBusy=false;
+  const entry=k=>routeData?.find(r=>r.bucket===k);
+  const dirty=()=>routeData&&routeLines.value!==entry(bucket).lines.join('\n');
+  function routeMessage(msg,failed=false){
+    text(q('.route-result'),msg);
+    q('.route-result').classList.toggle('reason',failed);
+  }
+  function routeControls(){
+    const locked=routeBusy||!routeData;
+    routeMode.disabled=routeLines.disabled=locked;
+    q('.route-save').disabled=locked||!dirty();
+    q('.route-reset').disabled=locked||!dirty();
+    q('.route-reload').disabled=routeBusy;
+    q('.mode-save').disabled=locked||routeMode.value===(entry('all')?.lines.length?'vpn':'cn');
+    for(const b of root.querySelectorAll('[data-bucket]')){
+      const k=b.dataset.bucket;
+      b.disabled=locked;b.setAttribute('aria-pressed',String(bucket===k));
+      text(b,routeNames[k]+' · '+(entry(k)?.lines.length||0));
+    }
+  }
+  function showBucket(k){
+    bucket=k;
+    text(q('.route-label'),routeNames[k]+'规则');
+    routeLines.value=entry(k)?.lines.join('\n')||'';
+    routeMessage('');routeControls();
+  }
+  async function loadRoutes(){
+    if(routeBusy||dirty()&&!win.confirm('重新读取将丢弃未保存的规则，继续吗？'))return;
+    routeBusy=true;routeControls();
+    try{
+      routeData=await bridge.routes();
+      routeMode.value=entry('all').lines.length?'vpn':'cn';
+      showBucket(bucket);
+    }catch(e){routeMessage(logic.safeMessage(e.message),true);}
+    finally{routeBusy=false;routeControls();}
+  }
+  async function saveRoute(k,lines){
+    if(!status||isBusy()||routeBusy){routeMessage('设备正在处理其他操作，请稍后再试。',true);return;}
+    if(lines.length>128||new Set(lines).size!==lines.length){routeMessage('每组最多 128 条，请检查是否有重复。',true);return;}
+    if(k==='direct'&&lines.length&&!win.confirm('直连流量会使用本地网络出口。确认应用这组规则？'))return;
+    if(k==='all'&&dirty()){routeMessage('请先保存当前列表或撤销编辑。',true);return;}
+    routeBusy=true;routeControls();routeMessage('正在应用…');
+    try{
+      routeData=await bridge.saveRoutes(status,{bucket:k,lines,revision:entry(k).revision});
+      routeMode.value=entry('all').lines.length?'vpn':'cn';
+      showBucket(bucket);
+      routeMessage(status.running?'已应用，新连接按新规则转发。':'已保存，下次开启 VPN 时生效。');
+    }catch(e){routeMessage(logic.safeMessage(e.message),true);}
+    finally{routeBusy=false;routeControls();}
+  }
+  for(const b of root.querySelectorAll('[data-bucket]'))b.onclick=()=>{
+    if(!dirty()||win.confirm('切换列表将丢弃未保存的编辑，继续吗？'))showBucket(b.dataset.bucket);
+  };
+  routeLines.oninput=routeControls;routeMode.onchange=routeControls;
+  q('.route-reload').onclick=loadRoutes;
+  q('.route-reset').onclick=()=>showBucket(bucket);
+  q('.mode-save').onclick=()=>saveRoute('all',routeMode.value==='vpn'?['vpn']:[]);
+  q('.route-save').onclick=()=>saveRoute(bucket,routeLines.value.split(/\r?\n/).map(s=>s.trim().toLowerCase()).filter(Boolean));
+  routeControls();
   async function loadProfiles(){
     const list=q('.profiles');
     try{
@@ -266,11 +347,11 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       if(status.job&&status.job.status==='failed')showError(logic.jobFailureMessage(status.job));
       if(pending&&Date.now()-pendingSince>120000){pending=false;showError('设备仍在处理，请稍后点击刷新查看结果。');}
       if(status.message)showNotice(status.message);
-      render();schedule(isBusy()?2500:60000);
+      render();if(isBusy())schedule(2500);else clearTimeout(pollTimer);
     }catch(e){
       pending=false;clearTimeout(pollTimer);showError(logic.safeMessage(e.message));
       if(!status){text(q('.state-text'),'等待读取');text(q('.state-help'),'请确认 UFI 已登录。15 秒后自动重试。');renderNodes();}
-      if(!hostDocument.hidden)schedule(15000);
+      if(!status||isBusy())schedule(15000);
     }finally{refreshing=false;renderControls();}
   }
   async function submit(action,data){
@@ -282,26 +363,39 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
       if(result.job)status.job=result.job;
       if(action==='profile-add'){url.value='';profileName.value='';}
       schedule(250);render();
-    }catch(e){pending=false;showError(logic.safeMessage(e.message));renderControls();schedule(15000);}
+    }catch(e){pending=false;showError(logic.safeMessage(e.message));renderControls();if(!status||isBusy())schedule(15000);}
   }
   function expand(open){
     host.toggleAttribute('data-expanded',open);
     q('.expand').setAttribute('aria-pressed',String(open));
     text(q('.expand'),open?'收起':'展开');
   }
+  const win=hostDocument.defaultView;
+  function locationChanged(){
+    const standalone=win.location.hash==='#u30-vpn';
+    host.toggleAttribute('data-page',standalone);
+    if(standalone)hostDocument.body.prepend(host);else parent.prepend(host);
+    text(q('.standalone'),standalone?'返回控制台':'独立页');
+    q('.standalone').href=standalone?'#':'#u30-vpn';
+    q('.expand').hidden=standalone;
+    expand(standalone);
+  }
+  win.addEventListener('hashchange',locationChanged);
+  locationChanged();
   q('.expand').onclick=()=>expand(!host.hasAttribute('data-expanded'));
-  root.addEventListener('keydown',e=>{if(e.key==='Escape')expand(false);});
+  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hasAttribute('data-page'))expand(false);});
   refresh.addEventListener('click',()=>{showNotice('');read(true);});
   power.addEventListener('click',()=>submit('set-enabled',{enabled:!status.desiredEnabled}));
   profileName.addEventListener('input',renderControls);search.addEventListener('input',resetList);url.addEventListener('input',renderControls);
-  q('.update').addEventListener('click',()=>submit('profile-add',{id:profileName.value.trim(),url:url.value.trim()}));
-  const tabs=['nodes','subscription','policy','events'];
+  q('#subscription-section .update').addEventListener('click',()=>submit('profile-add',{id:profileName.value.trim(),url:url.value.trim()}));
+  const tabs=['nodes','routes','subscription','policy','events'];
   function selectTab(which){
     visibleTab=which;
     for(const name of tabs){
       q('#'+name+'-tab').setAttribute('aria-selected',String(name===which));
       q('#'+name+'-section').hidden=name!==which;
     }
+    if(which==='routes'&&!routeData)loadRoutes();
     if(which==='subscription')loadProfiles();
     if(which==='events')loadEvents();
     if(which==='policy'&&!policy)loadPolicy();
@@ -309,7 +403,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
   for(const tab of tabs)q('#'+tab+'-tab').addEventListener('click',()=>selectTab(tab));
   hostDocument.addEventListener('visibilitychange',()=>{if(hostDocument.hidden)clearTimeout(pollTimer);else read(false);});
   read(false);
-  return {host,root,refresh:()=>read(true),destroy(){destroyed=true;clearTimeout(pollTimer);host.remove();}};
+  return {host,root,refresh:()=>read(true),destroy(){destroyed=true;win.removeEventListener('hashchange',locationChanged);clearTimeout(pollTimer);host.remove();}};
   function icon(name,size){
     const shapes={router:'<rect x="3" y="10" width="18" height="10" rx="3"/><path d="M7 10V5m10 5V5M7 15h.01M11 15h.01M16 15h2M6 4h2m8 0h2"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.55-2L20 8M4 16l2.35 3A7 7 0 0 0 17.9 17"/>',power:'<path d="M12 3v8"/><path d="M7 5.7a8 8 0 1 0 10 0"/>',nodes:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="10" cy="19" r="2"/><path d="m7 5 10 2M6 7l3 10m8-8-6 8"/>',subscription:'<path d="M9 8H7a4 4 0 0 0 0 8h3m5-8h2a4 4 0 0 1 0 8h-3M8 12h8"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',check:'<path d="m5 12 4 4L19 6"/>'};
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name]||''}</svg>`;

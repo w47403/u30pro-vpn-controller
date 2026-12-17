@@ -97,6 +97,9 @@ func (m *Manager) Queue(encoded string) (RequestResult, error) {
 	if err != nil {
 		return out, err
 	}
+	if r.Action == "routes-save" {
+		return out, fail("invalid_request")
+	}
 	if err = m.rememberNonce(r.Nonce); err != nil {
 		return out, err
 	}

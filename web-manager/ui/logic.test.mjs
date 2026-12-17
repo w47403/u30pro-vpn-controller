@@ -56,4 +56,11 @@ test('Profile credentials only reach the encrypted worker',()=>{
  assert.ok(m);assert.equal(decrypt(m[1]).id,'备用');
  assert.throws(()=>logic.validateAction('profile-use',{id:'unknown'}),/INVALID_INPUT/);
 });
+const rules=await mockBridge.routes();
+const updated=await mockBridge.saveRoutes(s,{...rules[1],lines:['=test.invalid','192.0.2.0/24']});
+test('Encrypted route edit round trip is scoped to one provider',()=>{
+ assert.equal(updated[1].lines[0],'=test.invalid');
+ assert.equal(updated[0].lines.length,0);
+ assert.throws(()=>logic.validateAction('routes-save',{bucket:'../config',lines:[],revision:'1'}),/INVALID_INPUT/);
+});
 console.log(JSON.stringify({passed,realDeviceCalls:0}));

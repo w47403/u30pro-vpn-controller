@@ -19,6 +19,22 @@ func run() error {
 		return fmt.Errorf("invalid_request")
 	}
 	switch os.Args[1] {
+	case "routes", "routes-save":
+		var entries []manager.RouteEdit
+		var err error
+		if os.Args[1] == "routes-save" {
+			if len(os.Args) != 3 {
+				return fmt.Errorf("invalid_request")
+			}
+			err = m.ApplyRoutes(os.Args[2])
+		}
+		if err == nil {
+			entries, err = m.Routes()
+		}
+		if err != nil {
+			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": entries})
 	case "profiles", "events":
 		var list any
 		var err error

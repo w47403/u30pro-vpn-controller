@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>U30 Pro · 圆屏交互样机</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#172b43;background:#edf2f6;margin:0}
+main{max-width:920px;padding:38px 24px;margin:4vh auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #cdd8e2;padding-bottom:18px}
+h1{font-size:22px;margin:0}h2{font-size:24px;line-height:1.3;margin:10px 0}
+small{color:#51667b;font-weight:500}
+section{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center;padding:56px 0}
+button{cursor:pointer;border:none;font:inherit;color:inherit;background:transparent}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid #548aff;outline-offset:-2px}
+#device{margin:auto;width:274px;height:274px;border-radius:50%;padding:17px;background:#10151c;box-shadow:0 0 0 2px #69727f,0 1px 0 5px #c1cbd3,0 18px 38px #16293938}
+#screen{border-radius:50%;width:240px;height:240px;overflow:hidden;background:#07121e;color:#f5f8fc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;user-select:none;touch-action:manipulation;font-size:14px}
+#screen button{border-radius:15px;background:#192c3e;font-weight:600;min-height:41px}
+#screen button:active{background:#2b4661}
+#screen .accent{background:#84efcf;color:#073329}
+#screen .warn{background:#542b31;color:#ffc7c3}
+#screen .hero{width:184px;min-height:76px;background:#10253a;font-weight:500}
+#screen .hero strong{font-size:23px;font-weight:700}
+#screen b{font-size:15px}
+#screen .sub{display:block;font-size:12px;line-height:1.35;color:#aec3d7;margin:2px 0}
+#screen .status{font-size:13px;color:#87edca;font-weight:650}
+.pair{display:flex;gap:6px}.pair button{min-width:73px}
+#screen .item{width:186px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+#screen .item span{font-size:12px;color:#9de4d3}
+#screen .picked{box-shadow:inset 0 0 0 1px #7cdfc8;color:#87edca}
+#screen .page button{min-width:44px;font-size:17px}
+.wide{width:166px}
+#screen .center{font-size:20px;line-height:1.25}
+aside p{min-height:68px;line-height:1.75;color:#465970}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button,header button{border-radius:9px;background:white;padding:8px 13px;font-size:14px}
+nav button[aria-pressed=true]{background:#193a58;color:white}
+footer{border-top:1px solid #cdd8e2;padding-top:16px;font-size:13px;color:#50667b}
+@media(max-width:720px){main{margin:0 auto;padding:22px 16px}section{grid-template-columns:1fr;gap:36px;padding:32px 0 20px}h1{font-size:18px}h2{font-size:20px}aside p{min-height:0}}
+</style>
+<main>
+<header><div><small>U30 PRO　/　240 × 240</small><h1>圆屏交互样机</h1></div><button id="reset">重新体验</button></header>
+<section>
+<div id="device"><div id="screen" aria-live="polite"></div></div>
+<aside><small id="step"></small><h2 id="heading"></h2><p id="help"></p>
+<nav><button data-page="home">首页</button><button data-page="nodes">组内节点</button><button data-page="confirm">切换确认</button><button data-page="more">更多</button></nav>
+</aside>
+</section>
+<footer>离线演示 · 请直接点击圆屏。所有节点及延迟均为模拟数据，操作不会连接设备或更改 VPN。</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const nodes=['东京 07','大阪 02','东京 03','东京 05','大阪 08','东京 11'];
+const hints={
+ home:['一眼看清出口','把地区、节点和最近一次延迟放在中央。点节点名就能换同组节点，点测速只测当前节点。'],
+ nodes:['只看日本组','每页两个大按钮，当前节点描边标记。按左右箭头翻页，点击候选只进入确认页。这里不放跨区入口。'],
+ confirm:['确认后才切换','同时显示原节点与目标节点。先检查目标是否可用，失败就留在原节点。试试选择“东京 03”模拟失败。'],
+ more:['减少误触','把关闭 VPN 放在二级页面。分流、订阅和跨区选择留给网页，圆屏仅保留常用操作。'],
+ power:['关闭前再确认','明确提示关闭后的出口变化，避免误触直接切回运营商网络。']
+};
+let active=0,target=1,page=0,on=true,timer;
+const button=(title,cmd,cls='')=>'<button class="'+cls+'" data-action="'+cmd+'">'+title+'</button>';
+const sub=msg=>'<span class="sub">'+msg+'</span>';
+const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
+function show(where,note=''){
+ clearTimeout(timer);
+ const [title,help]=hints[where];
+ $('#heading').textContent=title;$('#help').textContent=help;
+ $('#step').textContent='交互说明　/　'+title;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===where)));
+ let html='';
+ if(where==='home'){
+ html='<div class="status">'+(on?'●　已连接':'VPN 已关闭')+'</div>'+
+ button('<strong>'+(on?'日本 · '+nodes[active]:'运营商直连')+'</strong>'+sub(note||(on?'上次 '+[438,382,0,452,396,413][active]+' ms　›':'点击开启 VPN')),on?'nodes':'enable','hero')+
+ pair(button(on?'测速':'开启',on?'test':'enable','accent'),button('更多','more'));
+ }else if(where==='nodes'){
+ html='<b>日本组　'+(page+1)+'/3</b>';
+ for(let i=page*2;i<page*2+2;i++){
+ html+=button((active===i?'✓ ':'')+nodes[i]+'<span>'+(i===2?'超时':[438,382,0,452,396,413][i]+' ms')+'</span>','pick'+i,'item '+(active===i?'picked':''));
+ }
+ html+='<div class="pair page">'+button('‹','prev')+button('返回','home')+button('›','next')+'</div>';
+ }else if(where==='confirm'){
+ html='<b>日本组内切换</b>'+sub('从 '+nodes[active]+' 切换至')+'<strong class="center">日本 · '+nodes[target]+'</strong>'+sub(note||'地区保持不变')+pair(button('取消','nodes'),button('确认','switch','accent'));
+ }else if(where==='more'){
+ html='<b>更多</b>'+button('组内节点','nodes','wide')+button(on?'关闭 VPN':'开启 VPN',on?'power':'enable',on?'wide warn':'wide accent')+button('返回','home');
+ }else{
+ html='<strong class="center">关闭 VPN？</strong>'+sub('连接设备将改用运营商出口')+pair(button('取消','home'),button('关闭','disable','warn'));
+ }
+ $('#screen').innerHTML=html;
+}
+function waitForProbe(done){
+ $('#screen').querySelectorAll('button').forEach(b=>b.disabled=true);
+ timer=setTimeout(done,650);
+}
+$('#screen').onclick=e=>{
+ const action=e.target.closest('button')?.dataset.action;
+ if(!action)return;
+ if(action.startsWith('pick')){target=+action.slice(4);return show(active===target?'home':'confirm')}
+ if(action==='test'){show('home','正在测速…');return waitForProbe(()=>show('home','本次测速 412 ms'))}
+ if(action==='switch'){
+ show('confirm','检查目标节点…');
+ return waitForProbe(()=>{if(target===2)return show('home','目标超时，保留原节点');active=target;show('home',on?'切换成功':'选择已保存')});
+ }
+ if(action==='enable'||action==='disable'){on=action==='enable';return show('home')}
+ if(action==='prev'||action==='next'){page=(page+(action==='next'?1:2))%3;return show('nodes')}
+ if(action==='nodes')page=Math.floor(active/2);
+ show(action);
+};
+document.querySelector('nav').onclick=e=>{
+ const to=e.target.dataset.page;if(!to)return;
+ if(to==='confirm')target=active===1?0:1;
+ page=Math.floor(active/2);show(to);
+};
+$('#reset').onclick=()=>{active=0;target=1;page=0;on=true;show('home')};
+show('home');
+</script>
+</html>

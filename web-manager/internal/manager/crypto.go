@@ -84,7 +84,14 @@ func Decrypt(encoded string, key *rsa.PrivateKey, now time.Time) (Request, error
 	if err != nil || len(nonce) != 16 || base64.RawURLEncoding.EncodeToString(nonce) != r.Nonce {
 		return invalid()
 	}
+	if r.Action != "routes-save" && r.Routes != nil {
+		return invalid()
+	}
 	switch r.Action {
+	case "routes-save":
+		if r.Routes == nil || r.Routes.Lines == nil || !exactProbeFields(plain, "v", "issuedAt", "nonce", "action", "routes") {
+			return invalid()
+		}
 	case "profile-use", "profile-remove", "profile-add":
 		if !validProfileRequest(r) {
 			return invalid()
