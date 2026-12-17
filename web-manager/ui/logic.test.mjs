@@ -37,4 +37,9 @@ let s=await mockBridge.status();await mockBridge.request(s,'set-enabled',{enable
 test('Mock bridge exercises encrypted power-off and persistent desired state',()=>{assert.equal(s.running,false);assert.equal(s.desiredEnabled,false);assert.equal(s.job.status,'succeeded');});
 const oldCount=s.nodes.length;await mockBridge.request(s,'update-subscription',{url:'https://fail.example/test'});await new Promise(r=>setTimeout(r,1250));s=await mockBridge.status();
 test('Mock failed subscription update preserves earlier node list',()=>{assert.equal(s.job.status,'failed');assert.equal(s.nodes.length,oldCount);});
+const prefs={hours:6,failover:true,groups:[{name:'日本',match:['日本','🇯🇵']}],block:["test'$(echo)"]};
+await mockBridge.savePolicy(prefs);
+const saved=await mockBridge.policy();
+test('Policy supports Unicode and shell metacharacters as literal data',()=>assert.equal(JSON.stringify(saved),JSON.stringify(prefs)));
+test('Full probe has no caller-supplied target',()=>assert.equal(JSON.stringify(logic.validateAction('probe-nodes',{url:'unused'})),'{}'));
 console.log(JSON.stringify({passed,realDeviceCalls:0}));

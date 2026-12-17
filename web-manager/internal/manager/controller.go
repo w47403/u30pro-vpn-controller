@@ -272,8 +272,13 @@ func (c *UnixController) Probe(ctx context.Context) error {
 // The manager checks saved/live membership first; the provider-scoped Mihomo
 // route independently refuses names no longer present before running URLTest.
 func (c *UnixController) ProbeNode(ctx context.Context, id string) error {
+	_, err := c.measure(ctx, id)
+	return err
+}
+
+func (c *UnixController) measure(ctx context.Context, id string) (bool, error) {
 	if !stableID.MatchString(id) {
-		return fail("invalid_node")
+		return false, fail("invalid_node")
 	}
 	ctx, cancel := context.WithTimeout(ctx, singleProbeTotalTimeout)
 	defer cancel()
@@ -284,15 +289,15 @@ func (c *UnixController) ProbeNode(ctx context.Context, id string) error {
 	}
 	status, err := c.callStatus(ctx, http.MethodGet, path, nil, &answer, 4096)
 	if status == http.StatusNotFound {
-		return fail("invalid_node")
+		return false, fail("invalid_node")
 	}
 	if status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout {
-		return nil
+		return false, nil
 	}
 	if err != nil || status != http.StatusOK || answer.Delay == nil || *answer.Delay == 0 {
-		return fail("probe_failed")
+		return false, fail("probe_failed")
 	}
-	return nil
+	return true, nil
 }
 func probeProviderNames(provider nativeProvider) ([]string, bool) {
 	if len(provider.Proxies) == 0 || len(provider.Proxies) > 4096 {

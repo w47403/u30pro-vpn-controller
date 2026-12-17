@@ -9,6 +9,7 @@ function createVPNPreviewTransport(forge) {
     {id:'n-5555555555555555',name:'英国 · 伦敦 01',type:'vless',delay:null,alive:false},
     {id:'n-6666666666666666',name:'<img src=x onerror=alert(1)>',type:'vless',delay:null,alive:null}
   ],subscription:{configured:true,updatedAt:new Date().toISOString(),host:'subscription.example',nodeCount:6},job:null,publicKeyPem:forge.pki.publicKeyToPem(keys.publicKey),message:''};
+  let policy={hours:6,failover:true,groups:[{name:'日本',match:['日本','🇯🇵']}],block:[]};
   let count=0;const nonces=new Set();
   function decrypt(arg){
     const padded=arg.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-arg.length%4)%4);
@@ -23,6 +24,12 @@ function createVPNPreviewTransport(forge) {
   const copy=()=>JSON.parse(JSON.stringify({...state,serverTime:Date.now()}));
   return {state,decrypt,async rootShell(command){
     await new Promise(resolve=>setTimeout(resolve,110));
+    if(command==='/data/adb/u30pro-vpn/vpnwatch show')return {success:true,content:JSON.stringify(policy)};
+    const save=command.match(/^\/data\/adb\/u30pro-vpn\/vpnwatch save '([A-Za-z0-9_-]+)'$/);
+    if(save){
+      policy=JSON.parse(forge.util.decodeUtf8(forge.util.decode64(save[1].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(save[1].length/4)*4,'='))));
+      return {success:true,content:'OK'};
+    }
     if(command==='/data/adb/u30pro-vpn/webctl status')return {success:true,content:JSON.stringify(copy())};
     const m=command.match(/^\/data\/adb\/u30pro-vpn\/webctl request '([A-Za-z0-9_-]+)'$/);
     if(!m)return {success:false,content:'Unsupported command'};

@@ -81,6 +81,7 @@ function createVPNLogic(forge, randomBytes) {
   }
   function displayNode(status) { const n=status.nodes.find(n=>n.id===status.activeId)||status.nodes.find(n=>n.id===status.selectedId); return n?n.name:status.selectedId==='Auto'?'自动选择':'等待连接'; }
   function validateAction(action, data) {
+    if (action==='probe-nodes') return {};
     if (action==='set-enabled' && typeof data.enabled==='boolean') return {enabled:data.enabled};
     if (action==='select' && typeof data.id==='string' && (data.id==='Auto'||/^n-[a-f0-9]{8,128}$/.test(data.id))) return {id:data.id};
     if (action==='update-subscription' && typeof data.url==='string' && data.url.length<=8192) {
@@ -106,6 +107,19 @@ function createVPNLogic(forge, randomBytes) {
   function createBridge(rootShell, options={}) {
     let offset=0;
     return {
+      async policy(){
+        const reply=await rootShell('/data/adb/u30pro-vpn/vpnwatch show',5000);
+        if(!reply?.success)throw Error('BRIDGE_ERROR');
+        const p=JSON.parse(reply.content);
+        if(!Number.isInteger(p.hours))throw Error('INVALID_STATUS');
+        return {...p,groups:p.groups||[],block:p.block||[]};
+      },
+      async savePolicy(p){
+        const payload=b64url(forge.util.encodeUtf8(JSON.stringify(p)));
+        if(!/^[A-Za-z0-9_-]{1,21846}$/.test(payload))throw Error('INVALID_INPUT');
+        const reply=await rootShell("/data/adb/u30pro-vpn/vpnwatch save '"+payload+"'",5000);
+        if(!reply?.success||reply.content.trim()!=='OK')throw Error('INVALID_INPUT');
+      },
       async status(){ const raw=unwrap(await rootShell('/data/adb/u30pro-vpn/webctl status',10000)); const s=cleanStatus(raw); if(s.serverTime!==null) offset=s.serverTime-Date.now(); return s; },
       async request(status,action,data){
         const payload=envelope(status.publicKeyPem,action,data,Date.now()+offset);

@@ -303,6 +303,10 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 	return fail("invalid_request")
 }
 func (m *Manager) update(ctx context.Context, newURL string, s State) error {
+	return m.updateWithPolicy(ctx, newURL, s, nil)
+}
+
+func (m *Manager) updateWithPolicy(ctx context.Context, newURL string, s State, p *Policy) error {
 	target := newURL
 	if target == "" {
 		target = s.SubscriptionURL
@@ -336,6 +340,10 @@ func (m *Manager) update(ctx context.Context, newURL string, s State) error {
 	if !found {
 		next.SelectedID = "Auto"
 		next.Message = "原来选择的节点已移除，已恢复自动选择"
+	}
+	// Scheduled refresh must never silently move an enrolled exit to Auto.
+	if p != nil && p.groupFor(s) != "" && !p.accepts(p.groupFor(s), next.SelectedID, next.Nodes) {
+		return fail("invalid_node")
 	}
 	if err = m.beginTransaction(normalized.Provider, next); err != nil {
 		return err
