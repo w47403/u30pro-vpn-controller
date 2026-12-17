@@ -44,7 +44,7 @@ Results are latency in milliseconds to `https://www.gstatic.com/generate_204`, e
 
 Supported input is Clash/Mihomo-style inline `proxies` or a list of node mappings. Other client formats and remote-provider configurations may need conversion first; Mihomo must also support the supplied protocols and fields.
 
-The downloader requires HTTPS on a valid TCP port (1–65535), valid TLS, public IPv4 resolution and connections, and no URL userinfo or fragment. Private addresses, IPv6-only sources, blocked ports, redirects or a different certificate/network path can explain why a URL works in a computer browser but fails on the device. Normalization also limits size, expansion depth and node count and rejects dangerous external file references.
+The downloader requires HTTPS on port 443, 8443 or 2096, valid TLS, public IPv4 resolution and connections, and no URL userinfo or fragment. Private addresses, IPv6-only sources, blocked ports, redirects or a different certificate/network path can explain why a URL works in a computer browser but fails on the device. Normalization also limits size, expansion depth and node count and rejects dangerous external file references.
 
 Add or change the URL in UFI's Subscription tab. The round screen updates the saved URL. Keep URLs private because they may contain credentials.
 

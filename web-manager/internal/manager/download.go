@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -31,19 +30,19 @@ func publicIPv4(ip netip.Addr) bool {
 	return true
 }
 
-// Only outbound HTTPS subscription requests may use a custom TCP port.
+// Keep the subscription port allowlist in sync with ui/panel.js.
 func subscriptionPort(u *url.URL) string {
 	if strings.HasSuffix(u.Host, ":") {
 		return ""
 	}
-	if u.Port() == "" {
+	switch port := u.Port(); port {
+	case "":
 		return "443"
-	}
-	n, err := strconv.ParseUint(u.Port(), 10, 16)
-	if err != nil || n == 0 {
+	case "443", "8443", "2096":
+		return port
+	default:
 		return ""
 	}
-	return strconv.FormatUint(n, 10)
 }
 
 func subscriptionURL(raw string) (*url.URL, error) {

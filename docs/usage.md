@@ -52,7 +52,7 @@
 
 支持 Clash/Mihomo 风格的 inline `proxies` 或节点映射列表；不转换任意客户端格式或远程 provider。输入有体积、深度和节点数限制，并拒绝危险外部文件引用，最终由设备 Mihomo 校验节点协议和字段。
 
-下载要求 HTTPS、1–65535 范围内的端口、无 URL userinfo 或 fragment，使用受限的公网 IPv4 解析与连接，并校验 TLS。内网地址、纯 IPv6 源或不兼容格式可能失败。订阅链接可能包含凭据，请私下保管。
+下载要求 HTTPS、端口仅限 443、8443、2096、无 URL userinfo 或 fragment，使用受限的公网 IPv4 解析与连接，并校验 TLS。内网地址、纯 IPv6 源或不兼容格式可能失败。订阅链接可能包含凭据，请私下保管。
 
 </details>
 

@@ -311,6 +311,8 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     q('#profile-form .update').disabled=locked||!name||(!link&&(!editing||editing.name===name));
     text(q('#profile-form .update'),busy?'处理中…':!editing?'添加订阅':link?'校验并保存':'保存名称');
   }
+  const subscriptionPorts=['443','8443','2096'];
+  const portHint='仅支持 HTTPS 端口 '+subscriptionPorts.join('、')+'。';
   function openEditor(p){
     editing=p;editorJob='';
     profileName.value=p?.name||'';url.value='';
@@ -318,7 +320,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     text(q('.editor-source'),p?[(p.active?'使用中':'备用'),p.host].filter(Boolean).join(' · '):'添加后保存在设备上，不会自动切换出口。');
     text(q('.editor-link'),p?'替换订阅链接（可选）':'HTTPS 订阅链接');
     url.placeholder=p?'留空保留原链接':'https://';
-    text(q('.editor-help'),p?'只改名称无需下载。新链接会先下载并校验。'+(p.active?'当前手选节点不存在时保留原订阅。':'校验不会切换当前出口。'):'支持 HTTPS，端口范围 1–65535。保存后可以单独校验。');
+    text(q('.editor-help'),p?'只改名称无需下载。新链接会先下载并校验。'+(p.active?'当前手选节点不存在时保留原订阅。':'校验不会切换当前出口。'):portHint+'保存后可以单独校验。');
     text(q('.editor-feedback'),'');
     profileControls(isBusy());editor.showModal();profileName.focus();profileName.select();
   }
@@ -338,7 +340,7 @@ function mountVPNPanel({logic,bridge,css,hostDocument=document}) {
     if(link||!editing){
       let u;
       try{u=new URL(link);}catch(_){return warn('请粘贴完整的 HTTPS 订阅链接。');}
-      if(u.protocol!=='https:'||u.username||u.password||u.hash||u.port==='0'||/^https:\/\/[^/?#]*:(?:[/?#]|$)/i.test(link)||link.length>8192)return warn('请使用 HTTPS 和有效端口（1–65535），链接不能包含用户名、密码或片段。');
+      if(u.protocol!=='https:'||u.username||u.password||u.hash||!subscriptionPorts.includes(u.port||'443')||/^https:\/\/[^/?#]*:(?:[/?#]|$)/i.test(link)||link.length>8192)return warn(portHint+'链接不能包含用户名、密码或片段。');
       if(editing?.active&&!win.confirm('校验通过后会更新正在使用的订阅。若当前为 Auto，实际出口可能变化。继续吗？'))return;
     }
     warn('');
