@@ -183,7 +183,7 @@ func TestSSRFBounds(t *testing.T) {
 	if !publicIPv4(netip.MustParseAddr("1.1.1.1")) {
 		t.Fatal("public rejected")
 	}
-	for _, raw := range []string{"http://example.com", "https://user:SECRET@example.com", "https://example.com:8080/", "https://example.com/#SECRET"} {
+	for _, raw := range []string{"http://example.com", "https://user:SECRET@example.com", "https://example.com:65536/", "https://example.com/#SECRET"} {
 		if _, e := subscriptionURL(raw); e == nil {
 			t.Fatal("unsafe URL")
 		}
@@ -191,7 +191,7 @@ func TestSSRFBounds(t *testing.T) {
 }
 
 func TestSubscriptionPort(t *testing.T) {
-	for suffix, want := range map[string]string{"": "443", ":443": "443", ":8443": "8443", ":8444": "", ":8080": "", ":0": ""} {
+	for suffix, want := range map[string]string{"": "443", ":443": "443", ":8443": "8443", ":1": "1", ":2096": "2096", ":8080": "8080", ":65535": "65535", ":0": "", ":65536": "", ":abc": "", ":": ""} {
 		raw := "https://example.org" + suffix + "/test.yaml"
 		u, e := subscriptionURL(raw)
 		if (want == "") != (e != nil) || (e == nil && subscriptionPort(u) != want) {
@@ -201,7 +201,7 @@ func TestSubscriptionPort(t *testing.T) {
 			t.Fatal(suffix)
 		}
 	}
-	for _, raw := range []string{"https://127.0.0.1:8443/", "https://192.168.0.1:8443/"} {
+	for _, raw := range []string{"https://127.0.0.1:2096/", "https://169.254.169.254:80/", "https://192.168.0.1:8443/"} {
 		u, e := subscriptionURL(raw)
 		if e != nil {
 			t.Fatal(e)
