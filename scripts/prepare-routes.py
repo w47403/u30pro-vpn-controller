@@ -17,6 +17,18 @@ def once(data, original, replacement):
     return data.replace(original, replacement)
 
 
+GOOGLE_PLAY_RULES = (
+    b"  - 'DOMAIN-REGEX,^r+[0-9]+(---|\\.)sn-(2x3|ni5|j5o)[a-zA-Z0-9]+\\.(xn--ngstr-lra8j|gvt1)\\.com$,DIRECT'\n"
+    b"  - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,VPN\n"
+    b"  - DOMAIN-SUFFIX,gvt1.com,VPN\n"
+    b"  - DOMAIN-SUFFIX,gvt2.com,VPN\n"
+    b"  - DOMAIN-SUFFIX,gvt3.com,VPN\n"
+    b"  - DOMAIN,dl.google.com,VPN\n"
+    b"  - DOMAIN,dl-ssl.google.com,VPN\n"
+    b"  - DOMAIN,redirector.c.play.google.com,VPN\n"
+)
+
+
 def prepare(source, out):
     raw = (source / "manifest.json").read_bytes()
     manifest = json.loads(raw)
@@ -32,21 +44,38 @@ def prepare(source, out):
         previous[name] = data
 
     base = previous["config.yaml"]
-    if b"u30-reject" in base:
-        raise ValueError("providers already installed")
-    providers = b""
-    rules = b""
+    has_providers = b"u30-reject" in base
+    has_gplay = GOOGLE_PLAY_RULES in base
+    if not has_gplay and b"xn--ngstr-lra8j.com" in base:
+        raise ValueError("existing Google Play rules need manual review")
+    if has_providers and has_gplay:
+        raise ValueError("providers and Google Play rules already installed")
+
     files = {}
-    for key, action in [("reject", "REJECT"), ("vpn", "VPN"), ("direct", "DIRECT"), ("all", "VPN")]:
-        name = "u30-" + key
-        providers += (f"  {name}:\n    type: file\n    behavior: classical\n"
-                      f"    path: ./{name}.yaml\n").encode()
-        rules += f"  - RULE-SET,{name},{action},no-resolve\n".encode()
-        files[name + ".yaml"] = b"payload: []\n"
-    # Require the existing local CN rules. Do not silently add downloads or change DNS.
-    cfg = once(base, b"\nrule-providers:\n", b"\nrule-providers:\n" + providers)
-    prefix = b"\nrules:\n  - DOMAIN-SUFFIX,cn,DIRECT\n"
-    files["config.yaml"] = once(cfg, prefix, b"\nrules:\n" + rules + prefix[len(b"\nrules:\n"):])
+    cfg = base
+    if not has_providers:
+        providers = b""
+        rules = b""
+        for key, action in [("reject", "REJECT"), ("vpn", "VPN"), ("direct", "DIRECT"), ("all", "VPN")]:
+            name = "u30-" + key
+            providers += (f"  {name}:\n    type: file\n    behavior: classical\n"
+                          f"    path: ./{name}.yaml\n").encode()
+            rules += f"  - RULE-SET,{name},{action},no-resolve\n".encode()
+            files[name + ".yaml"] = b"payload: []\n"
+        # Require the existing local CN rules. Do not silently add downloads or change DNS.
+        cfg = once(cfg, b"\nrule-providers:\n", b"\nrule-providers:\n" + providers)
+        cn_anchor = b"  - DOMAIN-SUFFIX,cn,DIRECT\n"
+        if has_gplay:
+            cfg = once(cfg, cn_anchor, rules + cn_anchor)
+        else:
+            prefix = b"\nrules:\n" + cn_anchor
+            cfg = once(cfg, prefix, b"\nrules:\n" + GOOGLE_PLAY_RULES + rules + cn_anchor)
+    else:
+        reject_prefix = b"\nrules:\n  - RULE-SET,u30-reject,REJECT,no-resolve\n"
+        cfg = once(cfg, reject_prefix,
+                   b"\nrules:\n" + GOOGLE_PLAY_RULES + b"  - RULE-SET,u30-reject,REJECT,no-resolve\n")
+
+    files["config.yaml"] = cfg
     files["vpn-service.sh"] = once(previous["vpn-service.sh"], sha(base).encode(),
                                     sha(files["config.yaml"]).encode())
     for name in previous:

@@ -27,7 +27,16 @@ proxy-groups:
     type: select
     use: [Subscription]
     empty-fallback: REJECT
-rules: ['MATCH,VPN']
+rules:
+  - 'DOMAIN-REGEX,^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)[a-zA-Z0-9]+\.(xn--ngstr-lra8j|gvt1)\.com$,DIRECT'
+  - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,VPN
+  - DOMAIN-SUFFIX,gvt1.com,VPN
+  - DOMAIN-SUFFIX,gvt2.com,VPN
+  - DOMAIN-SUFFIX,gvt3.com,VPN
+  - DOMAIN,dl.google.com,VPN
+  - DOMAIN,dl-ssl.google.com,VPN
+  - DOMAIN,redirector.c.play.google.com,VPN
+  - MATCH,VPN
 hosts:
   ufi.ztedevice.com: 192.168.0.1
 dns:
