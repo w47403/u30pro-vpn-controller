@@ -30,7 +30,7 @@ const commands=[];
 const fakeStatus={ok:true,installed:true,running:true,desiredEnabled:true,state:'running',selectedId:'Auto',activeId:'n-12345678',nodes:[{id:'n-12345678',name:'Example',type:'vless',delay:42,alive:true}],subscription:{configured:true,updatedAt:'',host:'private.example'},publicKeyPem:keys.publicKey,job:null,serverTime:Date.now()+600000};
 const bridge=logic.createBridge(async(command)=>{commands.push(command);if(command.endsWith(' status'))return{success:true,content:JSON.stringify(fakeStatus)};return{success:true,content:'{"ok":true,"job":{"id":"job-1","status":"running"}}'};});
 const status=await bridge.status();await bridge.request(status,'update-subscription',{url:'https://private.example/secret?token=for-test'});
-test('Normal UFI helper bridge sends only fixed command plus encrypted validated argument',()=>{assert.equal(commands[0],'/data/adb/u30pro-vpn/webctl status');const m=commands[1].match(/^\/data\/adb\/u30pro-vpn\/webctl request '([A-Za-z0-9_-]+)'$/);assert.ok(m);assert.equal(commands[1].includes('private.example'),false);assert.equal(commands[1].includes('for-test'),false);assert.ok(decrypt(m[1]).issuedAt>Date.now()+590000);});
+test('Normal UFI helper bridge sends only fixed command plus encrypted validated argument',()=>{assert.equal(commands[0],'/data/adb/u30pro-vpn/vpnwatch status');const m=commands[1].match(/^\/data\/adb\/u30pro-vpn\/webctl request '([A-Za-z0-9_-]+)'$/);assert.ok(m);assert.equal(commands[1].includes('private.example'),false);assert.equal(commands[1].includes('for-test'),false);assert.ok(decrypt(m[1]).issuedAt>Date.now()+590000);});
 vm.runInContext(await readFile(path.join(dir,'preview-mock.js'),'utf8'),context);
 const mock=context.createVPNPreviewTransport(forge),mockLogic=context.createVPNLogic(forge,n=>new Uint8Array(crypto.randomBytes(n))),mockBridge=mockLogic.createBridge(c=>mock.rootShell(c));
 let s=await mockBridge.status();await mockBridge.request(s,'set-enabled',{enabled:false});await new Promise(r=>setTimeout(r,1250));s=await mockBridge.status();
@@ -79,5 +79,42 @@ test('Editing a subscription wraps the new URL and revision in the encrypted wor
  assert.equal(commands.at(-1).includes('token=hidden'),false);
  assert.equal(logic.validateAction('profile-edit',{...editInput,url:''}).url,'');
  assert.throws(()=>logic.validateAction('profile-edit',{...editInput,url:'http://backup.example/'}),/INVALID_INPUT/);
+});
+const panelStatus=await mockBridge.status();
+const profile=panelStatus.panel.profile;
+const mark={profile,id:panelStatus.nodes[0].id,before:{favorite:false,note:''},after:{favorite:true,note:'常用'}};
+await mockBridge.saveMark(panelStatus,mark);
+const marked=await mockBridge.status();
+test('Favorites and note searches use active profile without changing selection',()=>{
+ assert.equal(marked.selectedId,panelStatus.selectedId);
+ assert.equal(marked.panel.marks[mark.id].note,'常用');
+ assert.equal(logic.filterNodes(marked.nodes,marked.panel.marks,'hysteria2',true,'常用').length,1);
+ assert.equal(logic.filterNodes(marked.nodes,marked.panel.marks,'vless',true,'').length,0);
+ assert.throws(()=>logic.validateAction('mark-save',{...mark,after:{favorite:true,note:'a'.repeat(41)}}),/INVALID_INPUT/);
+});
+await bridge.request(status,'probe-filtered',{profile,ids:[mark.id]});
+test('Filtered probe binds a deduplicated bounded set to one profile',()=>{
+ const arg=commands.at(-1).match(/^\/data\/adb\/u30pro-vpn\/vpnwatch request '([A-Za-z0-9_-]+)'$/);
+ assert.ok(arg);
+ const r=decrypt(arg[1]);assert.equal(r.profile,profile);assert.deepEqual(r.ids,[mark.id]);
+ for(const ids of [[],['Auto'],[mark.id,mark.id],Array.from({length:81},(_,i)=>'n-'+i.toString(16).padStart(16,'0'))]){
+   assert.throws(()=>logic.validateAction('probe-filtered',{profile,ids}),/INVALID_INPUT/);
+ }
+});
+test('Manual US node outside Japan pauses switching while updates stay enabled',()=>{
+ const us=marked.nodes[3].id;
+ const status={...marked,running:true,desiredEnabled:true,selectedId:us,activeId:us};
+ const p=marked.panel.policy;
+ const view=logic.policyState(status,p);
+ assert.match(view.reason,/未分组/);assert.match(view.selection,/保护/);
+ assert.equal(view.mode,'国内直连');
+ assert.match(logic.policyState({...status,panel:{...status.panel,watch:'offline'}},p).reason,/未运行/);
+ assert.match(logic.policyState({...status,selectedId:'Auto'},p).reason,/Auto/);
+});
+test('Loaded rules follow the live order and events distinguish skips from rejected updates',()=>{
+ assert.equal(rules.order.length,16);assert.equal(rules.order[0].key,'ggc');assert.equal(rules.order[8].key,'u30-reject');
+ assert.match(logic.changesText({changes:{before:2,after:2,unchanged:true}}),/未重新加载/);
+ assert.match(logic.changesText({code:'profile_exit',changes:{before:2,after:1,added:0,removed:1}}),/移除 1/);
+ assert.equal(logic.changesText({}),'');
 });
 console.log(JSON.stringify({passed,realDeviceCalls:0}));

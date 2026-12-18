@@ -19,6 +19,20 @@ func run() error {
 		return fmt.Errorf("invalid_request")
 	}
 	switch os.Args[1] {
+	case "status":
+		status, err := m.PanelStatus()
+		if err != nil {
+			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
+		}
+		return json.NewEncoder(os.Stdout).Encode(status)
+	case "mark-save":
+		if len(os.Args) != 3 {
+			return fmt.Errorf("invalid_request")
+		}
+		if err := m.ApplyMark(os.Args[2]); err != nil {
+			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]bool{"ok": true})
 	case "routes", "routes-save":
 		var entries []manager.RouteEdit
 		var err error
@@ -34,7 +48,8 @@ func run() error {
 		if err != nil {
 			return json.NewEncoder(os.Stdout).Encode(manager.SafeError(manager.ErrorCode(err)))
 		}
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": entries, "builtins": m.BuiltinCounts()})
+		counts, order := m.LiveRoutes()
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"ok": true, "items": entries, "builtins": counts, "order": order})
 	case "profiles", "events":
 		var list any
 		var err error
@@ -87,6 +102,14 @@ func run() error {
 		defer lock.Close()
 		if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
 			return e
+		}
+		if os.Args[1] == "run" {
+			if e = lock.Truncate(0); e != nil {
+				return e
+			}
+			if _, e = fmt.Fprintln(lock, os.Getpid()); e != nil {
+				return e
+			}
 		}
 		var w manager.Watch
 		for {

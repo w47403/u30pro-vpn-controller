@@ -254,8 +254,7 @@ func (m *Manager) Tick(w *Watch) (string, error) {
 	}
 	if w.due(m.Now(), latest, policy) {
 		w.retry = m.Now().Add(30 * time.Minute)
-		err := m.updateWithPolicy(ctx, "", latest, &policy)
-		m.record("scheduled", m.activeLabel(), "", err)
+		err := m.refresh(ctx, "", latest, &policy, "scheduled", m.activeLabel())
 		return "updated", err
 	}
 	return "idle", nil

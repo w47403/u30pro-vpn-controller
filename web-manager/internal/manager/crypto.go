@@ -84,6 +84,9 @@ func Decrypt(encoded string, key *rsa.PrivateKey, now time.Time) (Request, error
 	if err != nil || len(nonce) != 16 || base64.RawURLEncoding.EncodeToString(nonce) != r.Nonce {
 		return invalid()
 	}
+	if (r.Action != "probe-filtered" && (r.IDs != nil || r.Profile != "")) || (r.Action != "mark-save" && r.Mark != nil) {
+		return invalid()
+	}
 	if r.Action != "profile-edit" && r.Edit != nil {
 		return invalid()
 	}
@@ -91,11 +94,19 @@ func Decrypt(encoded string, key *rsa.PrivateKey, now time.Time) (Request, error
 		return invalid()
 	}
 	switch r.Action {
+	case "probe-filtered":
+		if !filteredShape(plain, r) {
+			return invalid()
+		}
+	case "mark-save":
+		if r.Mark == nil || !r.Mark.valid() || !exactProbeFields(plain, "v", "issuedAt", "nonce", "action", "mark") {
+			return invalid()
+		}
 	case "routes-save":
 		if r.Routes == nil || r.Routes.Lines == nil || !exactProbeFields(plain, "v", "issuedAt", "nonce", "action", "routes") {
 			return invalid()
 		}
-	case "profile-use", "profile-remove", "profile-add", "profile-edit", "profile-check":
+	case "profile-refresh", "profile-use", "profile-remove", "profile-add", "profile-edit", "profile-check":
 		if !validProfileRequest(r) {
 			return invalid()
 		}

@@ -155,14 +155,62 @@ func (c *UnixController) ruleCounts(ctx context.Context) (map[string]int, error)
 	return counts, nil
 }
 
-// Missing counts must not prevent editing saved rules when the core is offline.
-func (m *Manager) BuiltinCounts() map[string]int {
+// Only export known gateway rules, never arbitrary provider names or payloads.
+// Preserve unknown rows as placeholders so their priority remains visible.
+type RuleRow struct {
+	Key    string `json:"key"`
+	Action string `json:"action"`
+	Count  *int   `json:"count,omitempty"`
+}
+type coreRule struct {
+	Type    string `json:"type"`
+	Payload string `json:"payload"`
+	Proxy   string `json:"proxy"`
+}
+
+func (r coreRule) row(counts map[string]int) RuleRow {
+	row := RuleRow{Key: "unknown", Action: "unknown"}
+	switch r.Proxy {
+	case "REJECT", "DIRECT", "VPN":
+		row.Action = r.Proxy
+	}
+	switch r.Type {
+	case "DomainRegex":
+		if r.Payload == `^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)[a-zA-Z0-9]+\.(xn--ngstr-lra8j|gvt1)\.com$` {
+			row.Key = "ggc"
+		}
+	case "DomainSuffix":
+		switch r.Payload {
+		case "cn", "xn--ngstr-lra8j.com", "gvt1.com", "gvt2.com", "gvt3.com":
+			row.Key = r.Payload
+		}
+	case "Domain":
+		switch r.Payload {
+		case "dl.google.com", "dl-ssl.google.com", "redirector.c.play.google.com":
+			row.Key = r.Payload
+		}
+	case "RuleSet":
+		switch r.Payload {
+		case "cn-domains", "cn-addresses", "u30-reject", "u30-vpn", "u30-direct", "u30-all":
+			row.Key = r.Payload
+			if n, ok := counts[r.Payload]; ok {
+				row.Count = &n
+			}
+		}
+	case "Match":
+		row.Key = "match"
+	}
+	return row
+}
+
+// Both queries are optional: editing saved rules must work with the VPN off.
+func (m *Manager) LiveRoutes() (map[string]int, []RuleRow) {
 	result := make(map[string]int)
 	c, ok := m.Core.(*UnixController)
 	if !ok {
-		return result
+		return result, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	counts, _ := c.ruleCounts(ctx)
 	for _, key := range []string{"cn-domains", "cn-addresses"} {
@@ -170,7 +218,17 @@ func (m *Manager) BuiltinCounts() map[string]int {
 			result[key] = n
 		}
 	}
-	return result
+	var live struct {
+		Rules []coreRule `json:"rules"`
+	}
+	if _, err := c.callStatus(ctx, "GET", "/rules", nil, &live, 128<<10); err != nil || len(live.Rules) > 256 {
+		return result, nil
+	}
+	var rows []RuleRow
+	for _, r := range live.Rules {
+		rows = append(rows, r.row(counts))
+	}
+	return result, rows
 }
 
 // Replace one file atomically under manager.lock. A failed hot reload restores
@@ -231,7 +289,9 @@ func (m *Manager) saveRoutes(ctx context.Context, r RouteEdit, running bool) err
 	return fail("apply_failed")
 }
 
-func (m *Manager) ApplyRoutes(encoded string) error {
+func (m *Manager) ApplyRoutes(encoded string) error { return m.applyEdit(encoded, "routes-save") }
+func (m *Manager) ApplyMark(encoded string) error   { return m.applyEdit(encoded, "mark-save") }
+func (m *Manager) applyEdit(encoded, action string) error {
 	if e := m.storageReady(); e != nil {
 		return e
 	}
@@ -245,7 +305,7 @@ func (m *Manager) ApplyRoutes(encoded string) error {
 		return e
 	}
 	req, e := Decrypt(encoded, key, m.Now())
-	if e != nil || req.Action != "routes-save" || req.Routes == nil {
+	if e != nil || req.Action != action {
 		return fail("invalid_request")
 	}
 	if e = m.rememberNonce(req.Nonce); e != nil {
@@ -258,6 +318,9 @@ func (m *Manager) ApplyRoutes(encoded string) error {
 	s, e := m.readState()
 	if e != nil {
 		return e
+	}
+	if action == "mark-save" {
+		return m.saveMark(s, *req.Mark)
 	}
 	state, e := readBounded(filepath.Join(m.Base, "state"), 128)
 	if e != nil {

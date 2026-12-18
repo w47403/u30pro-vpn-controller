@@ -54,7 +54,7 @@ func TestWatchRefresh(t *testing.T) {
 	if e := m.SavePolicy(p); e != nil {
 		t.Fatal(e)
 	}
-	if e := m.updateWithPolicy(context.Background(), "", s, &p); ErrorCode(e) != "invalid_node" || core.refreshes != 0 {
+	if e := m.update(context.Background(), "", s); ErrorCode(e) != "profile_exit" || core.refreshes != 0 {
 		t.Fatal("lost group", e)
 	}
 	s.DesiredEnabled = false
@@ -70,7 +70,7 @@ func TestWatchRefresh(t *testing.T) {
 	if e := m.writeState(s); e != nil {
 		t.Fatal(e)
 	}
-	if _, e := m.Tick(w); ErrorCode(e) != "invalid_node" {
+	if _, e := m.Tick(w); ErrorCode(e) != "profile_exit" {
 		t.Fatal(e)
 	}
 	if r, e := m.Tick(w); r != "idle" || e != nil {
@@ -78,6 +78,13 @@ func TestWatchRefresh(t *testing.T) {
 	}
 	p.Failover = false
 	if e := m.SavePolicy(p); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := m.Tick(new(Watch)); ErrorCode(e) != "profile_exit" {
+		t.Fatal("ungrouped manual exit lost", e)
+	}
+	s.SelectedID = "Auto"
+	if e := m.writeState(s); e != nil {
 		t.Fatal(e)
 	}
 	if r, e := m.Tick(new(Watch)); r != "updated" || e != nil || core.refreshes != 0 {

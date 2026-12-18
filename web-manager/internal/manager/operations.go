@@ -1,11 +1,13 @@
 package manager
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,7 +89,9 @@ func (m *Manager) initialSubscription() (string, error) {
 	}
 	return raw, nil
 }
-func (m *Manager) Status() (Status, error) {
+func (m *Manager) Status() (Status, error)      { return m.status(false) }
+func (m *Manager) PanelStatus() (Status, error) { return m.status(true) }
+func (m *Manager) status(panel bool) (Status, error) {
 	out := Status{OK: true, Installed: true, Nodes: []PublicNode{}, ServerTime: m.Now().UnixMilli()}
 	if err := m.storageReady(); err != nil {
 		return out, err
@@ -107,6 +111,9 @@ func (m *Manager) Status() (Status, error) {
 	s, err := m.readState()
 	if err != nil {
 		return out, err
+	}
+	if panel {
+		out.Panel = m.panelInfo(s)
 	}
 	out.DesiredEnabled = s.DesiredEnabled
 	out.SelectedID = s.SelectedID
@@ -206,7 +213,7 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 		return err
 	}
 	switch r.Action {
-	case "profile-use", "profile-remove", "profile-add", "profile-edit", "profile-check":
+	case "profile-refresh", "profile-use", "profile-remove", "profile-add", "profile-edit", "profile-check":
 		return m.changeProfile(ctx, r, s)
 	case "set-enabled":
 		enabled := *r.Enabled
@@ -254,6 +261,8 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 		return nil
 	case "update-subscription":
 		return m.update(ctx, r.URL, s)
+	case "probe-filtered":
+		return m.probeFiltered(ctx, s, r)
 	case "probe-node":
 		if r.Enabled != nil || r.URL != "" || !stableID.MatchString(r.ID) {
 			return fail("invalid_request")
@@ -305,19 +314,25 @@ func (m *Manager) perform(ctx context.Context, r Request) error {
 	return fail("invalid_request")
 }
 func (m *Manager) update(ctx context.Context, newURL string, s State) error {
-	return m.updateWithPolicy(ctx, newURL, s, nil)
+	policy, err := m.Policy()
+	if err != nil {
+		return err
+	}
+	return m.refresh(ctx, newURL, s, &policy, "subscription", m.activeLabel())
 }
 
-func (m *Manager) updateWithPolicy(ctx context.Context, newURL string, s State, p *Policy) error {
-	target := newURL
+// A nil policy is reserved for a deliberate change to another profile.
+// All updates of the active profile protect manual choices, including native requests.
+func (m *Manager) refresh(ctx context.Context, target string, s State, p *Policy, kind, label string) error {
 	if target == "" {
 		target = s.SubscriptionURL
 	}
 	normalized, err := m.validatedSubscription(ctx, target)
 	if err != nil {
+		m.record(kind, label, "", err)
 		return err
 	}
-	return m.applySubscription(ctx, target, s, p, normalized)
+	return m.applySubscription(ctx, target, s, p, normalized, kind, label)
 }
 
 func (m *Manager) validatedSubscription(ctx context.Context, target string) (subscription.Result, error) {
@@ -341,8 +356,9 @@ func (m *Manager) validatedSubscription(ctx context.Context, target string) (sub
 	return normalized, nil
 }
 
-func (m *Manager) applySubscription(ctx context.Context, target string, s State, p *Policy, normalized subscription.Result) error {
-	var err error
+func (m *Manager) applySubscription(ctx context.Context, target string, s State, p *Policy, normalized subscription.Result, kind, label string) (err error) {
+	changes := nodeChanges(s.Nodes, normalized.Nodes)
+	defer func() { m.recordEvent(Event{Kind: kind, From: label, Changes: &changes}, err) }()
 	next := s
 	next.SubscriptionURL = target
 	next.Nodes = normalized.Nodes
@@ -353,12 +369,20 @@ func (m *Manager) applySubscription(ctx context.Context, target string, s State,
 		found = found || n.ID == s.SelectedID
 	}
 	if !found {
+		if p != nil || target == s.SubscriptionURL {
+			return fail("profile_exit")
+		}
 		next.SelectedID = "Auto"
-		next.Message = "原来选择的节点已移除，已恢复自动选择"
+		next.Message = "目标订阅缺少上次手选的节点，已使用自动选择"
 	}
-	// Scheduled refresh must never silently move an enrolled exit to Auto.
 	if p != nil && p.groupFor(s) != "" && !p.accepts(p.groupFor(s), next.SelectedID, next.Nodes) {
 		return fail("invalid_node")
+	}
+	// Only skip a same-profile refresh when the saved file and live selector
+	// agree. A new URL or changed display metadata still takes the full path.
+	if target == s.SubscriptionURL && slices.Equal(next.Nodes, s.Nodes) && m.providerCurrent(ctx, s, normalized.Provider) {
+		changes.Unchanged = true
+		return m.writeState(next)
 	}
 	if err = m.beginTransaction(normalized.Provider, next); err != nil {
 		return err
@@ -400,4 +424,30 @@ func (m *Manager) applySubscription(ctx context.Context, target string, s State,
 		return rollback()
 	}
 	return m.cleanupTransaction()
+}
+
+func (m *Manager) providerCurrent(ctx context.Context, s State, provider []byte) bool {
+	current, err := readBounded(m.providerPath(), 8<<20)
+	if err != nil || !bytes.Equal(current, provider) {
+		return false
+	}
+	if !s.DesiredEnabled {
+		return true
+	}
+	snap, err := m.Core.Snapshot(ctx)
+	if err != nil || !snap.Running || snap.Selected != s.SelectedID || len(snap.Nodes) != len(s.Nodes) {
+		return false
+	}
+	if s.SelectedID != "Auto" && snap.Active != s.SelectedID {
+		return false
+	}
+	if _, ok := snap.Nodes[snap.Active]; !ok {
+		return false
+	}
+	for _, n := range s.Nodes {
+		if _, ok := snap.Nodes[n.ID]; !ok {
+			return false
+		}
+	}
+	return true
 }

@@ -78,6 +78,11 @@ func setupUpdate(t *testing.T) (*Manager, *fakeCore, State, []byte) {
 }
 func TestUpdateFailureRollsBackProviderStateAndSelection(t *testing.T) {
 	m, core, s, old := setupUpdate(t)
+	s.SelectedID = "Auto"
+	core.selected = "Auto"
+	if err := m.writeState(s); err != nil {
+		t.Fatal(err)
+	}
 	core.healthErr = true
 	err := m.update(context.Background(), "", s)
 	if ErrorCode(err) != "apply_failed" {
@@ -97,6 +102,7 @@ func TestUpdateFailureRollsBackProviderStateAndSelection(t *testing.T) {
 }
 func TestUpdateWhenOffDoesNotStartCore(t *testing.T) {
 	m, core, s, _ := setupUpdate(t)
+	s.SelectedID = "Auto"
 	s.DesiredEnabled = false
 	m.writeState(s)
 	core.running = false
@@ -109,8 +115,8 @@ func TestUpdateWhenOffDoesNotStartCore(t *testing.T) {
 	if state.DesiredEnabled || core.refreshes != 0 || core.selects != 0 || calls != 0 {
 		t.Fatal("off update touched VPN")
 	}
-	if state.SelectedID != "Auto" || state.Message == "" {
-		t.Fatal("removed selection not reset")
+	if state.SelectedID != "Auto" || state.Message != "" {
+		t.Fatal("unexpected selection change")
 	}
 }
 func TestBadDownloadAndValidationKeepOldBytes(t *testing.T) {

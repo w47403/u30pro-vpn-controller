@@ -78,6 +78,32 @@ def prepare(source, out):
     files["config.yaml"] = cfg
     files["vpn-service.sh"] = once(previous["vpn-service.sh"], sha(base).encode(),
                                     sha(files["config.yaml"]).encode())
+    write_payload(source, out, raw, manifest, records, files, previous)
+
+
+def prepare_management(source, out, build):
+    """Update the native bridge's webctl and the module's UFI plugin together."""
+    raw = (source / "manifest.json").read_bytes()
+    manifest = json.loads(raw)
+    if manifest["version"] != "1.3.0" or manifest["moduleId"] != "codex_u30pro_vpn":
+        raise ValueError("unexpected module")
+    records = {entry["path"]: entry for entry in manifest["files"]}
+    files = {}
+    for name, replacement in (("webctl", build / "webctl"),
+                              ("U30ProVPN.txt", build / "web-ui/U30ProVPN.txt")):
+        old = (source / name).read_bytes()
+        record = records["payload/" + name]
+        if sha(old) != record["sha256"] or len(old) != record["bytes"]:
+            raise ValueError("manifest mismatch: " + name)
+        files[name] = replacement.read_bytes()
+    if files["webctl"][:6] != b"\x7fELF\x02\x01" or files["webctl"][18:20] != b"\xb7\x00":
+        raise ValueError("expected ARM64 webctl")
+    if not files["U30ProVPN.txt"].startswith(b"<!-- [KANO_PLUGIN_START] U30ProVPN -->"):
+        raise ValueError("unexpected plugin")
+    write_payload(source, out, raw, manifest, records, files, tuple(files))
+
+
+def write_payload(source, out, raw, manifest, records, files, previous):
     for name in previous:
         records["payload/" + name].update(bytes=len(files[name]), sha256=sha(files[name]))
     files["manifest.json"] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
@@ -92,4 +118,9 @@ def prepare(source, out):
 
 
 if __name__ == "__main__":
-    prepare(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 5 and sys.argv[1] == "--management":
+        prepare_management(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    elif len(sys.argv) == 3:
+        prepare(Path(sys.argv[1]), Path(sys.argv[2]))
+    else:
+        raise SystemExit("usage: prepare-routes.py INPUT OUTPUT or --management INPUT OUTPUT BUILD")

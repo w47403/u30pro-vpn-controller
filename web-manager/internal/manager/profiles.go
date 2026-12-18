@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"u30pro/webmanager/internal/subscription"
 )
 
 // Only the root-owned catalog contains URLs. state.json remains authoritative
@@ -118,7 +120,7 @@ func validProfileRequest(r Request) bool {
 			return err == nil
 		}
 		return true
-	case "profile-use", "profile-remove", "profile-check":
+	case "profile-refresh", "profile-use", "profile-remove", "profile-check":
 		return r.URL == "" && jobIDPattern.MatchString(r.ID)
 	}
 	return false
@@ -155,6 +157,10 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 	for i, p := range entries {
 		if p.id() != r.ID {
 			continue
+		}
+		// A stale "update current" from another page cannot turn into a switch.
+		if r.Action == "profile-refresh" && p.URL != s.SubscriptionURL {
+			return fail("profile_stale")
 		}
 		if r.Action == "profile-check" || r.Action == "profile-edit" {
 			next := p
@@ -200,13 +206,16 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 				}
 			}
 			if !found {
-				return fail("profile_exit")
+				err = fail("profile_exit")
+				changes := nodeChanges(s.Nodes, normalized.Nodes)
+				m.recordEvent(Event{Kind: "subscription", From: p.Name, Changes: &changes}, err)
+				return err
 			}
 			entries[i].Pending = &next
 			if err = save(); err != nil {
 				return err
 			}
-			err = m.applySubscription(ctx, next.URL, s, &policy, normalized)
+			err = m.applySubscription(ctx, next.URL, s, &policy, normalized, "subscription", next.Name)
 			// Never discard the staged edit if the provider transaction needs recovery.
 			if err == nil {
 				entries[i] = next
@@ -217,7 +226,6 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 			}
 			// The pending copy is sufficient to recover if compaction fails.
 			_ = save()
-			m.record("subscription", next.Name, "", err)
 			return err
 		}
 		if r.Action == "profile-remove" {
@@ -227,37 +235,57 @@ func (m *Manager) changeProfile(ctx context.Context, r Request, s State) error {
 			entries = append(entries[:i], entries[i+1:]...)
 			return save()
 		}
-		// Remember the outgoing selection before the independent provider transaction.
+		if p.URL == s.SubscriptionURL {
+			return m.update(ctx, "", s)
+		}
+		// Persist the outgoing preference only when switching subscriptions.
 		if e = save(); e != nil {
 			return e
 		}
-		if p.URL != s.SubscriptionURL {
-			s.SelectedID = p.Selected
-			if s.SelectedID == "" {
-				s.SelectedID = "Auto"
-			}
+		s.SelectedID = p.Selected
+		if s.SelectedID == "" {
+			s.SelectedID = "Auto"
 		}
-		if p.URL == s.SubscriptionURL {
-			policy, err := m.Policy()
-			if err != nil {
-				return err
-			}
-			e = m.updateWithPolicy(ctx, p.URL, s, &policy)
-		} else {
-			e = m.update(ctx, p.URL, s)
-		}
-		m.record("subscription", p.Name, "", e)
-		return e
+		return m.refresh(ctx, p.URL, s, nil, "subscription", p.Name)
 	}
 	return fail("profile_stale")
 }
 
+type Changes struct {
+	Before    int  `json:"before"`
+	After     int  `json:"after"`
+	Added     int  `json:"added"`
+	Removed   int  `json:"removed"`
+	Renamed   int  `json:"renamed"`
+	Unchanged bool `json:"unchanged,omitempty"`
+}
+
+func nodeChanges(old, next []subscription.Node) Changes {
+	c := Changes{Before: len(old), After: len(next)}
+	names := make(map[string]string, len(old))
+	for _, n := range old {
+		names[n.ID] = n.Name
+	}
+	for _, n := range next {
+		name, ok := names[n.ID]
+		if !ok {
+			c.Added++
+		} else if name != n.Name {
+			c.Renamed++
+		}
+		delete(names, n.ID)
+	}
+	c.Removed = len(names)
+	return c
+}
+
 type Event struct {
-	At   string `json:"at"`
-	Kind string `json:"kind"`
-	From string `json:"from"`
-	To   string `json:"to,omitempty"`
-	Code string `json:"code,omitempty"`
+	Changes *Changes `json:"changes,omitempty"`
+	At      string   `json:"at"`
+	Kind    string   `json:"kind"`
+	From    string   `json:"from"`
+	To      string   `json:"to,omitempty"`
+	Code    string   `json:"code,omitempty"`
 }
 
 func (m *Manager) Events() ([]Event, error) {
@@ -274,6 +302,9 @@ func (m *Manager) Events() ([]Event, error) {
 
 // Called under manager.lock. A logging failure cannot invalidate a committed switch.
 func (m *Manager) record(kind, from, to string, err error) {
+	m.recordEvent(Event{Kind: kind, From: from, To: to}, err)
+}
+func (m *Manager) recordEvent(event Event, err error) {
 	history, e := m.Events()
 	if e != nil {
 		return
@@ -291,7 +322,8 @@ func (m *Manager) record(kind, from, to string, err error) {
 		}
 		return s
 	}
-	event := Event{At: m.Now().UTC().Format(time.RFC3339), Kind: kind, From: clip(from), To: clip(to)}
+	event.At = m.Now().UTC().Format(time.RFC3339)
+	event.From, event.To = clip(event.From), clip(event.To)
 	if err != nil {
 		event.Code = ErrorCode(err)
 	}

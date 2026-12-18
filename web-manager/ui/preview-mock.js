@@ -11,8 +11,16 @@ function createVPNPreviewTransport(forge) {
   ],subscription:{configured:true,updatedAt:new Date().toISOString(),host:'subscription.example',nodeCount:6},job:null,publicKeyPem:forge.pki.publicKeyToPem(keys.publicKey),message:''};
   const routes=['reject','vpn','direct','all'].map(bucket=>({bucket,revision:'1',lines:[]}));
   let profiles=[{id:'1'.repeat(32),name:'日常线路',active:true,host:'daily.example',revision:'a'.repeat(64)},{id:'2'.repeat(32),name:'备用线路',active:false,host:'backup.example:8443',revision:'b'.repeat(64)}];
-  const events=[{at:new Date().toISOString(),kind:'scheduled',from:'日常线路'},{at:new Date(Date.now()-3600000).toISOString(),kind:'switch',from:'日本 · 东京 01',to:'日本 · 东京 02'}];
-  let policy={hours:6,failover:true,groups:[{name:'日本',match:['日本','🇯🇵']}],block:[]};
+  const events=[{at:new Date().toISOString(),kind:'scheduled',from:'日常线路',changes:{before:6,after:6,added:0,removed:0,unchanged:true}},{at:new Date(Date.now()-3600000).toISOString(),kind:'switch',from:'日本 · 东京 01',to:'日本 · 东京 02'}];
+  let policy={minutes:3,hours:6,failover:true,groups:[{name:'日本',match:['日本','🇯🇵']}],block:[]};
+  const marks={};
+  const liveRoutes=()=>{
+    const builtins={'cn-domains':110177,'cn-addresses':5431};
+    const order=[{key:'ggc',action:'DIRECT'},...['xn--ngstr-lra8j.com','gvt1.com','gvt2.com','gvt3.com','dl.google.com','dl-ssl.google.com','redirector.c.play.google.com'].map(key=>({key,action:'VPN'})),
+      ...routes.map(r=>({key:'u30-'+r.bucket,count:r.lines.length*(r.bucket==='all'?2:1),action:({direct:'DIRECT',reject:'REJECT'})[r.bucket]||'VPN'})),
+      {key:'cn',action:'DIRECT'},...Object.keys(builtins).map(key=>({key,count:builtins[key],action:'DIRECT'})),{key:'match',action:'VPN'}];
+    return {ok:true,items:routes,builtins,order};
+  };
   let count=0;const nonces=new Set();
   function decrypt(arg){
     const padded=arg.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-arg.length%4)%4);
@@ -27,12 +35,12 @@ function createVPNPreviewTransport(forge) {
   const copy=()=>JSON.parse(JSON.stringify({...state,serverTime:Date.now()}));
   return {state,decrypt,async rootShell(command){
     await new Promise(resolve=>setTimeout(resolve,110));
-    if(command==='/data/adb/u30pro-vpn/vpnwatch routes')return {success:true,content:JSON.stringify({ok:true,items:routes,builtins:{"cn-domains":110177,"cn-addresses":5431}})};
+    if(command==='/data/adb/u30pro-vpn/vpnwatch routes')return {success:true,content:JSON.stringify(liveRoutes())};
     const edit=command.match(/^\/data\/adb\/u30pro-vpn\/vpnwatch routes-save '([A-Za-z0-9_-]+)'$/);
     if(edit){
       const {bucket,lines}=decrypt(edit[1]).routes;
       routes.find(r=>r.bucket===bucket).lines=lines;
-      return {success:true,content:JSON.stringify({ok:true,items:routes,builtins:{"cn-domains":110177,"cn-addresses":5431}})};
+      return {success:true,content:JSON.stringify(liveRoutes())};
     }
     if(command==='/data/adb/u30pro-vpn/vpnwatch show')return {success:true,content:JSON.stringify(policy)};
     if(command==='/data/adb/u30pro-vpn/vpnwatch profiles')return {success:true,content:JSON.stringify({ok:true,items:profiles})};
@@ -41,6 +49,17 @@ function createVPNPreviewTransport(forge) {
     if(save){
       policy=JSON.parse(forge.util.decodeUtf8(forge.util.decode64(save[1].replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(save[1].length/4)*4,'='))));
       return {success:true,content:'OK'};
+    }
+    const active=profiles.find(x=>x.active).id;
+    if(command==='/data/adb/u30pro-vpn/vpnwatch status'){
+      const panel={profile:active,marks:marks[active]||{},mode:routes[3].lines.length?'vpn':'cn',watch:'running',policy};
+      return {success:true,content:JSON.stringify({...copy(),panel})};
+    }
+    if(command.startsWith("/data/adb/u30pro-vpn/vpnwatch mark-save '")){
+      const {profile,id,after}=decrypt(command.split("'")[1]).mark;
+      if(active!==profile)return {success:true,content:JSON.stringify({ok:false,error:{code:'profile_stale'}})};
+      (marks[active]??={})[id]=after;
+      return {success:true,content:'{"ok":true}'};
     }
     if(command==='/data/adb/u30pro-vpn/webctl status')return {success:true,content:JSON.stringify(copy())};
     const m=command.match(/^\/data\/adb\/u30pro-vpn\/(?:webctl|vpnwatch) request '([A-Za-z0-9_-]+)'$/);
@@ -57,10 +76,15 @@ function createVPNPreviewTransport(forge) {
         if(r.url||!r.edit){p.count=4;p.checked=new Date().toISOString();}
       }
       if(r.action==='profile-remove')profiles=profiles.filter(p=>p.id!==r.id);
-      if(r.action==='profile-use'){
+      if(r.action==='profile-use'||r.action==='profile-refresh'){
         for(const p of profiles)p.active=p.id===r.id;
         state.subscription.updatedAt=new Date().toISOString();
         events.unshift({kind:'subscription',at:state.subscription.updatedAt,from:profiles.find(p=>p.active).name});
+      }
+      if(r.action==='probe-filtered'||r.action==='probe-node'||r.action==='probe-nodes'){
+        for(const n of state.nodes)if(r.action==='probe-nodes'||r.id===n.id||r.ids?.includes(n.id)){
+          n.delay=(n.delay||50)+1;n.alive=true;
+        }
       }
       if(r.action==='set-enabled'){state.desiredEnabled=r.enabled;state.running=r.enabled;state.state=r.enabled?'running':'stopped';}
       else if(r.action==='select'){state.selectedId=r.id;state.activeId=r.id==='Auto'?'n-2222222222222222':r.id;}

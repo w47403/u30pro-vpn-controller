@@ -21,6 +21,9 @@ type Envelope struct {
 	Data string `json:"data"`
 }
 type Request struct {
+	Mark     *MarkEdit    `json:"mark,omitempty"`
+	IDs      []string     `json:"ids,omitempty"`
+	Profile  string       `json:"profile,omitempty"`
 	Edit     *ProfileEdit `json:"edit,omitempty"`
 	Routes   *RouteEdit   `json:"routes,omitempty"`
 	V        int          `json:"v"`
@@ -72,6 +75,7 @@ type PublicSubscription struct {
 	NodeCount  int    `json:"nodeCount"`
 }
 type Status struct {
+	Panel          *PanelInfo         `json:"panel,omitempty"`
 	OK             bool               `json:"ok"`
 	Installed      bool               `json:"installed"`
 	DesiredEnabled bool               `json:"desiredEnabled"`
@@ -119,6 +123,8 @@ func SafeError(code string) ErrorResult {
 		message, ok = "网关尚未安装分流规则文件", true
 	case "duplicate_profile":
 		message, ok = "订阅名称或链接已存在", true
+	case "mark_stale":
+		message, ok = "收藏或备注已变化，请刷新", true
 	case "profile_stale":
 		message, ok = "订阅已变化，请重新编辑", true
 	case "profile_exit":

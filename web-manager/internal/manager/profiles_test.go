@@ -32,6 +32,9 @@ func TestProfileSwitchRollbackAndHistory(t *testing.T) {
 		t.Fatal("removed active subscription")
 	}
 	use := Request{Action: "profile-use", ID: list[1].ID}
+	if e := m.perform(ctx, Request{Action: "profile-refresh", ID: use.ID}); ErrorCode(e) != "profile_stale" || core.refreshes != 0 {
+		t.Fatal("stale refresh became a switch", e)
+	}
 	core.healthErr = true
 	if e := m.perform(ctx, use); ErrorCode(e) != "apply_failed" {
 		t.Fatal(e)

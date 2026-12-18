@@ -97,7 +97,7 @@ func TestBuiltinCounts(t *testing.T) {
 	m, _ := routeFixture(t)
 	sock := "/tmp/u30-counts-" + digest([]byte(m.Base))[:12] + ".sock"
 	m.Core = &UnixController{Socket: sock}
-	if len(m.BuiltinCounts()) != 0 {
+	if counts, order := m.LiveRoutes(); len(counts) != 0 || len(order) != 0 {
 		t.Fatal("offline counts")
 	}
 	l, err := net.Listen("unix", sock)
@@ -105,6 +105,10 @@ func TestBuiltinCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" && r.URL.Path == "/rules" {
+			w.Write([]byte(`{"rules":[{"type":"DomainSuffix","payload":"gvt1.com","proxy":"VPN"},{"type":"RuleSet","payload":"u30-vpn","proxy":"VPN"},{"type":"Domain","payload":"private","proxy":"private"},{"type":"Match","proxy":"VPN"}]}`))
+			return
+		}
 		if r.Method != "GET" || r.URL.Path != "/providers/rules" {
 			w.WriteHeader(404)
 			return
@@ -113,7 +117,10 @@ func TestBuiltinCounts(t *testing.T) {
 	})}
 	go server.Serve(l)
 	defer server.Close()
-	got := m.BuiltinCounts()
+	got, order := m.LiveRoutes()
+	if len(order) != 4 || order[0].Key != "gvt1.com" || order[1].Count == nil || *order[1].Count != 9 || order[2].Key != "unknown" || order[2].Action != "unknown" || order[3].Key != "match" {
+		t.Fatal(order)
+	}
 	if n, ok := got["cn-addresses"]; !ok || n != 0 || got["cn-domains"] != 123456 || len(got) != 2 {
 		t.Fatal(got)
 	}

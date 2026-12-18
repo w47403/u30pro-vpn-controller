@@ -60,7 +60,7 @@ func (m *Manager) reapJob() {
 	}
 	j.Status = "failed"
 	j.Message = SafeError("job_interrupted").Error.Message
-	if j.Kind == "probe-nodes" || j.Kind == "probe-node" {
+	if j.Kind == "probe-nodes" || j.Kind == "probe-node" || j.Kind == "probe-filtered" {
 		j.Message = SafeError("probe_interrupted").Error.Message
 	}
 	m.writeJob(j)
@@ -97,7 +97,7 @@ func (m *Manager) Queue(encoded string) (RequestResult, error) {
 	if err != nil {
 		return out, err
 	}
-	if r.Action == "routes-save" {
+	if r.Action == "routes-save" || r.Action == "mark-save" {
 		return out, fail("invalid_request")
 	}
 	if err = m.rememberNonce(r.Nonce); err != nil {
@@ -113,7 +113,7 @@ func (m *Manager) Queue(encoded string) (RequestResult, error) {
 		return out, err
 	}
 	job := jobDisk{Job: Job{ID: id, Kind: r.Action, Status: "running", Message: "正在处理"}, CreatedAt: m.Now().UnixMilli()}
-	if r.Action == "probe-nodes" || r.Action == "probe-node" {
+	if r.Action == "probe-nodes" || r.Action == "probe-node" || r.Action == "probe-filtered" {
 		job.Message = "正在测速"
 	}
 	if r.Action == "probe-node" {
@@ -123,7 +123,7 @@ func (m *Manager) Queue(encoded string) (RequestResult, error) {
 		return out, err
 	}
 	executable := filepath.Join(m.Base, "webctl")
-	if validProfileRequest(r) {
+	if validProfileRequest(r) || r.Action == "probe-filtered" {
 		executable = filepath.Join(m.Base, "vpnwatch")
 	}
 	cmd := exec.Command(executable, "worker", id)
@@ -174,7 +174,7 @@ func (m *Manager) Worker(id string) error {
 	}
 	b, err := readBounded(m.webPath("job-request.json"), 16384)
 	var r Request
-	invalidSingleProbe := func() error {
+	invalidProbe := func() error {
 		j.Status = "failed"
 		j.Message = SafeError("invalid_request").Error.Message
 		if err := m.writeJob(j); err != nil {
@@ -184,17 +184,20 @@ func (m *Manager) Worker(id string) error {
 		return fail("invalid_request")
 	}
 	if err != nil || strictJSON(b, &r) != nil {
-		if j.Kind == "probe-node" {
-			return invalidSingleProbe()
+		if j.Kind == "probe-node" || j.Kind == "probe-filtered" {
+			return invalidProbe()
 		}
 		return fail("invalid_request")
+	}
+	if (r.Action == "probe-filtered" || j.Kind == "probe-filtered") && (j.Kind != r.Action || !filteredShape(b, r)) {
+		return invalidProbe()
 	}
 	if r.Action == "probe-nodes" && !probeRequestShape(b) {
 		return fail("invalid_request")
 	}
 	if r.Action == "probe-node" || j.Kind == "probe-node" {
 		if !singleProbeRequestShape(b) || j.Kind != "probe-node" || j.NodeID != r.ID {
-			return invalidSingleProbe()
+			return invalidProbe()
 		}
 	}
 	defer func() { os.Remove(m.webPath("job-request.json")) }()
@@ -207,7 +210,7 @@ func (m *Manager) Worker(id string) error {
 	} else {
 		j.Status = "succeeded"
 		j.Message = "操作已完成"
-		if r.Action == "probe-nodes" {
+		if r.Action == "probe-nodes" || r.Action == "probe-filtered" {
 			j.Message = "测速已完成"
 		}
 		if r.Action == "probe-node" {

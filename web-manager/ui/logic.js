@@ -3,7 +3,7 @@ function createVPNLogic(forge, randomBytes) {
   const LABEL = 'u30pro-vpn-web-v1';
   const STATES = Object.freeze({running:'运行中',stopped:'已关闭',starting:'正在连接',error:'需要处理',busy:'正在处理'});
   const SAFE_MESSAGES = Object.freeze({
-    profile_stale:'订阅信息已变化，请取消后刷新再编辑。',profile_exit:'新订阅缺少当前节点，已保留原订阅。可将它添加为备用订阅。',
+    mark_stale:'收藏或备注已被更改，请刷新后重试。',profile_stale:'订阅信息已变化，请取消后刷新再编辑。',profile_exit:'更新已阻止，手选节点已移除或连接参数有变。原配置已保留，请手选其他节点后重试。',
     duplicate_profile:'订阅名称或链接已存在。',profile_limit:'最多保存 16 个订阅。',
     probe_failed:'测速未完成，请重试。',
     route_invalid:'规则格式无效或重复，请检查域名和 IPv4 网段。',
@@ -34,6 +34,7 @@ function createVPNLogic(forge, randomBytes) {
     job_interrupted:'上次操作被中断，请刷新查看恢复结果。'
   });
   const SERVER_JOB_CODES=Object.freeze({
+    '测速未完成，请重试':'probe_failed','请先开启 VPN 再测速':'vpn_stopped',
     '订阅已变化，请重新编辑':'profile_stale','新订阅缺少当前节点，已保留原订阅':'profile_exit',
     '订阅名称或链接已存在':'duplicate_profile','最多保存 16 个订阅':'profile_limit',
     '需要 UFI Root 权限':'root_required','管理组件尚未初始化':'not_initialized',
@@ -78,7 +79,7 @@ function createVPNLogic(forge, randomBytes) {
     if (!value || value.ok !== true || typeof value.running !== 'boolean' || typeof value.desiredEnabled !== 'boolean' || !Array.isArray(value.nodes)) throw new Error('INVALID_STATUS');
     const s={...value};
     s.state=Object.prototype.hasOwnProperty.call(STATES,value.state) ? value.state : (value.running?'running':'stopped');
-    s.nodes=value.nodes.filter(n=>n && typeof n.id==='string' && /^n-[a-f0-9]{8,128}$/.test(n.id) && typeof n.name==='string').slice(0,1024).map(n=>({id:n.id,name:n.name.slice(0,256),type:String(n.type||'').slice(0,32),delay:Number.isFinite(n.delay)&&n.delay>=0?Math.round(n.delay):null,alive:typeof n.alive==='boolean'?n.alive:null}));
+    s.nodes=value.nodes.filter(n=>n && typeof n.id==='string' && /^n-[a-f0-9]{8,128}$/.test(n.id) && typeof n.name==='string').slice(0,4096).map(n=>({id:n.id,name:n.name.slice(0,256),type:String(n.type||'').slice(0,32),delay:Number.isFinite(n.delay)&&n.delay>=0?Math.round(n.delay):null,alive:typeof n.alive==='boolean'?n.alive:null}));
     s.selectedId=value.selectedId==='Auto'||s.nodes.some(n=>n.id===value.selectedId)?value.selectedId:'Auto';
     s.activeId=typeof value.activeId==='string'?value.activeId:'';
     s.subscription={configured:value.subscription&&value.subscription.configured===true,updatedAt:typeof value.subscription?.updatedAt==='string'?value.subscription.updatedAt:'',host:typeof value.subscription?.host==='string'?value.subscription.host.slice(0,255):'',nodeCount:s.nodes.length};
@@ -117,7 +118,56 @@ function createVPNLogic(forge, randomBytes) {
     return nodes.slice().sort((a,b)=>order==='name'?a.name.localeCompare(b.name,'zh-CN',{numeric:true}):
       rank(a)-rank(b)||(rank(a)===0?(a.delay-b.delay)*(order==='desc'?-1:1):0));
   }
+  function policyState(status,policy) {
+    const info=status?.panel;
+    const watch=info?.watch==='running'?'运行中':info?.watch==='offline'?'未运行':'状态未知';
+    const mode=info?.mode==='cn'?'国内直连':info?.mode==='vpn'?'其余走 VPN':'模式未知';
+    const manual=status.selectedId!=='Auto';
+    const selection=manual?(info?'手选 · 更新保护':'手选'):'内核 Auto';
+    let reason='策略未知';
+    if(policy){
+      const matches=(n,words)=>words.some(w=>n.name.toLowerCase().includes(w.toLowerCase()));
+      const group=n=>policy.groups.find(g=>matches(n,g.match));
+      const node=status.nodes.find(n=>n.id===status.selectedId);
+      const g=node&&group(node);
+      if(!policy.failover)reason='已关闭';
+      else if(watch!=='运行中')reason='后台'+watch;
+      else if(!status.desiredEnabled)reason='暂停 · VPN 已关闭';
+      else if(!status.running)reason='等待 VPN 就绪';
+      else if(!manual)reason='暂停 · Auto';
+      else if(!node||status.activeId!==status.selectedId)reason='等待出口同步';
+      else if(!g)reason='暂停 · 未分组';
+      else {
+        const available=status.nodes.filter(n=>n!==node&&group(n)===g&&!matches(n,policy.block)).length;
+        reason=g.name+'组 · '+available+' 个备选'+(matches(node,policy.block)?' · 当前被屏蔽':'');
+      }
+    }
+    return {watch,mode,selection,reason};
+  }
+  function filterNodes(nodes,marks,protocol,favorites,needle) {
+    return nodes.filter(n=>(!protocol||n.type===protocol)&&(!favorites||marks[n.id]?.favorite)&&
+      (!needle||n.name.toLowerCase().includes(needle)||marks[n.id]?.note?.toLowerCase().includes(needle)));
+  }
+  function changesText(event){
+    const c=event.changes;
+    if(!c)return '';
+    const total='节点 '+c.before+' → '+c.after;
+    if(c.unchanged&&!event.code)return total+' · 无变化，未重新加载';
+    return (event.code?'待应用 · ':'')+total+' · 新增 '+c.added+' / 移除 '+c.removed+(c.renamed?' / 改名 '+c.renamed:'');
+  }
+  const maxFiltered=80;
   function validateAction(action, data) {
+    const profileOK=typeof data.profile==='string'&&/^[a-f0-9]{32}$/.test(data.profile);
+    const validId=id=>typeof id==='string'&&/^n-[a-f0-9]{16,64}$/.test(id);
+    if(action==='probe-filtered'&&profileOK&&Array.isArray(data.ids)&&data.ids.length&&data.ids.length<=maxFiltered&&
+      data.ids.every(validId)&&new Set(data.ids).size===data.ids.length)return {profile:data.profile,ids:data.ids};
+    if(action==='mark-save'&&profileOK&&validId(data.id)){
+      const pair=[data.before,data.after];
+      if(pair.every(m=>typeof m?.favorite==='boolean'&&typeof m.note==='string'&&[...m.note].length<=40&&!m.note.includes('://')&&!/[\u0000-\u001f\u007f-\u009f]/.test(m.note))){
+        const clean=m=>({favorite:m.favorite,note:m.note});
+        return {mark:{profile:data.profile,id:data.id,before:clean(data.before),after:clean(data.after)}};
+      }
+    }
     if(action==='routes-save'&&['reject','vpn','direct','all'].includes(data.bucket)&&Array.isArray(data.lines)&&data.lines.length<=128&&data.lines.every(line=>typeof line==='string')&&typeof data.revision==='string'){
       return {routes:{bucket:data.bucket,revision:data.revision,lines:data.lines}};
     }
@@ -125,7 +175,7 @@ function createVPNLogic(forge, randomBytes) {
     if(action==='profile-edit'&&/^[a-f0-9]{32}$/.test(data.id)&&typeof data.edit?.name==='string'&&data.edit.name.trim()&&[...data.edit.name].length<=40&&!data.edit.name.includes('://')&&/^[a-f0-9]{64}$/.test(data.edit.revision)&&typeof data.url==='string'&&data.url.length<=8192&&(!data.url||/^https:\/\//i.test(data.url))){
       return {id:data.id,edit:{name:data.edit.name.trim(),revision:data.edit.revision},url:data.url};
     }
-    if (['profile-use','profile-remove','profile-check'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
+    if (['profile-refresh','profile-use','profile-remove','profile-check'].includes(action) && typeof data.id==='string' && /^[a-f0-9]{32}$/.test(data.id)) return {id:data.id};
     if (action==='probe-node' && typeof data.id==='string' && /^n-[a-f0-9]{16,64}$/.test(data.id))return {id:data.id};
     if (action==='probe-nodes') return {};
     if (action==='set-enabled' && typeof data.enabled==='boolean') return {enabled:data.enabled};
@@ -174,15 +224,30 @@ function createVPNLogic(forge, randomBytes) {
         const reply=await rootShell("/data/adb/u30pro-vpn/vpnwatch save '"+payload+"'",5000);
         if(!reply?.success||reply.content.trim()!=='OK')throw Error('INVALID_INPUT');
       },
-      async status(){ const raw=unwrap(await rootShell('/data/adb/u30pro-vpn/webctl status',10000)); const s=cleanStatus(raw); if(s.serverTime!==null) offset=s.serverTime-Date.now(); return s; },
+      async status(){
+        let raw;
+        try{raw=unwrap(await rootShell('/data/adb/u30pro-vpn/vpnwatch status',10000));}
+        catch(e){
+          if(!['BRIDGE_ERROR','INVALID_STATUS','invalid_request'].includes(e.message))throw e;
+          raw=unwrap(await rootShell('/data/adb/u30pro-vpn/webctl status',10000));
+        }
+        const s=cleanStatus(raw);
+        if(s.serverTime!==null)offset=s.serverTime-Date.now();
+        return s;
+      },
+      async saveMark(status,data){
+        const payload=envelope(status.publicKeyPem,'mark-save',data,Date.now()+offset);
+        if(!/^[A-Za-z0-9_-]{1,24576}$/.test(payload))throw Error('INVALID_INPUT');
+        return unwrap(await rootShell("/data/adb/u30pro-vpn/vpnwatch mark-save '"+payload+"'",5000));
+      },
       async request(status,action,data){
         const payload=envelope(status.publicKeyPem,action,data,Date.now()+offset);
         if(!/^[A-Za-z0-9_-]+$/.test(payload)) throw new Error('ENCRYPTION_UNAVAILABLE');
-        const tool=action.startsWith('profile-')?'vpnwatch':'webctl';
+        const tool=action.startsWith('profile-')||action==='probe-filtered'?'vpnwatch':'webctl';
         const raw=unwrap(await rootShell("/data/adb/u30pro-vpn/"+tool+" request '"+payload+"'",15000));
         return raw;
       }
     };
   }
-  return Object.freeze({region,sortNodes,STATES,safeMessage,jobFailureMessage,unwrap,cleanStatus,displayNode,validateAction,envelope,createBridge});
+  return Object.freeze({policyState,filterNodes,changesText,maxFiltered,region,sortNodes,STATES,safeMessage,jobFailureMessage,unwrap,cleanStatus,displayNode,validateAction,envelope,createBridge});
 }
