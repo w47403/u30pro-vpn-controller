@@ -116,7 +116,16 @@ func (e *Engine) copyPinned(src, dst string, size int64, hash string, mode os.Fi
 	return syncDirectory(filepath.Dir(e.fs.Local(dst)))
 }
 
-var runtimePayload = map[string]string{"payload/webctl": "webctl", "payload/webbridge": "native-ui/webbridge", "payload/config.yaml": "config.yaml", "payload/control.sh": "control.sh", "payload/vpn-service.sh": "vpn-service.sh"}
+var runtimePayload = map[string]string{
+	"payload/webctl":           "webctl",
+	"payload/vpnwatch":         "vpnwatch",
+	"payload/webbridge":        "native-ui/webbridge",
+	"payload/config.yaml":      "config.yaml",
+	"payload/control.sh":       "control.sh",
+	"payload/vpn-service.sh":   "vpn-service.sh",
+	"payload/cn-domains.mrs":   "cache/cn-domains.mrs",
+	"payload/cn-addresses.mrs": "cache/cn-addresses.mrs",
+}
 
 func bootstrapManager(base string) error { m := manager.New(); m.Base = base; return m.Bootstrap() }
 func (e *Engine) verifyRuntime(root string, m Manifest, j journal) error {
@@ -193,6 +202,24 @@ func (e *Engine) stageRuntime(module string, m Manifest, j journal) error {
 	}
 	if err := e.copyPinned(module+"/core/mihomo", stageRoot+"/mihomo", e.core.RawBytes, e.core.RawSHA256, 0700); err != nil {
 		return err
+	}
+	// Mutable lists are created only inside the unpublished staging directory.
+	// Boot and recovery must never overwrite a user's routing choices.
+	for _, bucket := range []string{"reject", "vpn", "direct", "all"} {
+		name := stageRoot + "/cache/u30-" + bucket + ".yaml"
+		if !e.exists(name) {
+			if err := e.fs.Atomic(name, []byte("payload: []\n"), 0600); err != nil {
+				return problem("storage_failed")
+			}
+		}
+		if !e.fs.Safe(name, 0600, false) {
+			return problem("unsafe_storage")
+		}
+	}
+	panel := manager.New()
+	panel.Base = e.fs.Local(stageRoot)
+	if _, err := panel.Routes(); err != nil {
+		return problem("bootstrap_failed")
 	}
 	baseline := map[string]any{"schema": 1, "instance": j.Instance, "sfp": 1, "ipv4Forward": 1, "lan": "192.168.0.1/24", "tun": "U30VPN", "routeTable": 20131, "rulePriorities": []int{9490, 9491}, "objectsInitiallyAbsent": true}
 	if !e.exists(stageRoot + "/baseline.json") {

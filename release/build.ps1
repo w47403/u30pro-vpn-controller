@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Go,
+    [Parameter(Mandatory)][string]$Mihomo,
     [Parameter(Mandatory)][string]$JavaHome,
     [Parameter(Mandatory)][string]$AndroidJar,
     [Parameter(Mandatory)][string]$BuildTools,
@@ -12,7 +13,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$version = '1.3.0'
+$version = '1.4.0-rc.1'
 $coreSHA = 'bb9afbd48717f92d59e07da35fb694b83d40d6edb63eb9033c2ee4174137d195'
 $utf8 = [Text.UTF8Encoding]::new($false)
 function Checked([string]$Exe,[string[]]$Arguments) {
@@ -36,7 +37,7 @@ foreach ($name in @('GOOS','GOARCH','CGO_ENABLED')) { $previous[$name] = [Enviro
 Push-Location (Join-Path $root 'web-manager')
 try {
     $env:GOOS='linux'; $env:GOARCH='arm64'; $env:CGO_ENABLED='0'
-    foreach ($pair in @(@('u30setup','u30setup'),@('webctl','webctl'),@('webbridge','nativebridge'))) {
+    foreach ($pair in @(@('u30setup','u30setup'),@('webctl','webctl'),@('vpnwatch','vpnwatch'),@('webbridge','nativebridge'))) {
         $destination = if ($pair[0] -eq 'u30setup') { Join-Path $stage $pair[0] } else { Join-Path $payload $pair[0] }
         Checked $Go @('build','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',$destination,('./cmd/' + $pair[1]))
     }
@@ -50,6 +51,7 @@ if (!$?) { throw 'Control APK build failed.' }
 Copy-Item -LiteralPath (Join-Path $nativeOut 'U30ProVPN.apk') -Destination $payload
 Checked $Node @((Join-Path $root 'web-manager/ui/assemble.mjs'),'--out',(Join-Path $work 'web-ui'))
 Copy-Item -LiteralPath (Join-Path $work 'web-ui/U30ProVPN.txt') -Destination $payload
+Checked $Node @((Join-Path $PSScriptRoot 'rules.mjs'),$Mihomo,$work,$payload)
 Copy-Item -LiteralPath (Join-Path $root 'web-manager/device/config.yaml') -Destination $payload
 Copy-Item -LiteralPath (Join-Path $root 'gateway/reference/control.sh') -Destination $payload
 $configSHA = Hash (Join-Path $payload 'config.yaml')
@@ -71,6 +73,9 @@ Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $
 Copy-Item -LiteralPath (Join-Path $root 'third_party/licenses/APACHE-2.0.txt') -Destination $licenses
 Copy-Item -LiteralPath (Join-Path $root 'third_party/licenses/go') -Destination $licenses -Recurse
 Copy-Item -LiteralPath (Join-Path $root 'third_party/licenses/yaml.v3') -Destination $licenses -Recurse
+foreach ($source in @('dnsmasq-china-list','china-operator-ip')) {
+    Copy-Item -LiteralPath (Join-Path $root "third_party/licenses/$source") -Destination $licenses -Recurse
+}
 Copy-Item -LiteralPath (Join-Path $root 'web-manager/ui/FORGE-LICENSE.txt') -Destination $licenses
 $zip = Join-Path $out "U30ProVPN-$version-Magisk.zip"
 Checked $Node @((Join-Path $PSScriptRoot 'package.mjs'),$stage,$zip)
@@ -89,10 +94,11 @@ $assets=@(Get-ChildItem -LiteralPath $out -File | Sort-Object Name | ForEach-Obj
     [ordered]@{file=$_.Name;bytes=$_.Length;sha256=(Hash $_.FullName)}
 })
 $report=[ordered]@{
-    schema=1;version=$version;sourceRepository='https://github.com/zj-yzj/u30pro-vpn-controller';sourceCommit=$commit.Trim();sourceDirty=$dirty
+    schema=1;version=$version;sourceRepository='https://github.com/w47403/u30pro-vpn-controller';sourceCommit=$commit.Trim();sourceDirty=$dirty
     moduleId='codex_u30pro_vpn';magiskMinimum=28100
     profile=[ordered]@{model='MU5358';device='MU5358';firmware='U30ProV1.0.0B23';abi='arm64-v8a';api=35;selinux='Permissive'}
     initialState='VPN OFF; empty subscription and nodes';freshInstallOnly=$true
+    rules=(Get-Content -Raw -LiteralPath (Join-Path $work 'rules.json') | ConvertFrom-Json)
     core=[ordered]@{bundled=$false;version='1.19.32';url='https://github.com/MetaCubeX/mihomo/releases/download/v1.19.32/mihomo-android-arm64-v8-v1.19.32.gz';gzipBytes=21866463;gzipSHA256='42b1f2be8702484d3ae6238daab392622f54bd0d264966700f1f28f52596e326';bytes=64045272;sha256=$coreSHA}
     validation='Host tests/build/signatures/asset integrity; no clean-device end-to-end installation acceptance.'
     go=$goVersion;assets=$assets

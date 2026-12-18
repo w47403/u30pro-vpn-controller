@@ -2,11 +2,11 @@
 
 [中文](faq.md) · [English](faq.en.md) · [主页](../README.md) · [使用说明](usage.md)
 
-以下回答针对 `v1.3.0`（圆屏 version code 8）。兼容条件见[安装前确认](install.md#安装前确认)，实际使用情况见[测试记录](testing.md)。
+以下回答针对 `v1.4.0-rc.1`（圆屏 version code 9）。兼容条件见[安装前确认](install.md#安装前确认)，实际使用情况见[测试记录](testing.md)。
 
 ## 1. 下载源码、构建 APK 或导入插件后就能使用吗？
 
-请从 [Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0) 下载 Magisk ZIP 或 Android 安装器 APK，按[安装说明](install.md)完成模块安装。安装器装在 U30 Pro 本机，核心在准备时从官方在线下载。
+请从 [Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1) 下载 Magisk ZIP 或 Android 安装器 APK，按[安装说明](install.md)完成模块安装。安装器装在 U30 Pro 本机，核心在准备时从官方在线下载。
 
 重启后首次 VPN 关闭、订阅为空。在已有 UFI-TOOLS 中导入 `U30ProVPN.txt`，录入自己的订阅后再开启。只构建 APK 或导入网页插件不会安装网关。只想看界面，可以使用[电脑预览](usage.md#在电脑上预览)。
 
@@ -52,7 +52,7 @@
 
 下载、解析或验证失败会保留旧配置；应用阶段失败会尝试恢复。若显示“恢复未完成”或“应用失败”，刷新并核实实际运行与出口，再反馈错误，保留现有数据。
 
-成功更新后，如果原选节点已从新列表中消失，会回到 `Auto` 并提示。VPN 开启时更新会检查一次当前出口 HTTPS，不会因此启用定时测速。
+刷新时若手选节点消失，更新会停止并保留原配置。VPN 开启时更新会检查一次当前出口 HTTPS，不会因此启用定时测速。
 
 ## 9. 悬浮入口为什么不显示？通知和系统授权是否必需？
 
@@ -74,6 +74,6 @@ UFI 或原厂 WebUI 登录可能触发设备原有的屏幕锁定提示，项目
 
 ## 12. 如何安全反馈或再分发？MIT 是否涵盖核心和所有第三方？
 
-反馈请按[使用说明](usage.md#故障反馈与部署验收)提供版本、复现步骤和脱敏错误，提交到 [GitHub issues](https://github.com/zj-yzj/u30pro-vpn-controller/issues)。含订阅、凭据、私钥或设备状态的文件请勿公开。
+反馈请按[使用说明](usage.md#故障反馈与部署验收)提供版本、复现步骤和脱敏错误，提交到 [GitHub issues](https://github.com/w47403/u30pro-vpn-controller/issues)。含订阅、凭据、私钥或设备状态的文件请勿公开。
 
 原创代码和文档采用 [MIT](../LICENSE)，Mihomo、UFI-TOOLS、Magisk、Android 及各依赖遵循各自上游许可。单独提供的 B23 root 和 UFI 材料存档不统一适用本项目的 MIT 许可；UFI-TOOLS 自身由 Minikano / kanoqwq 以 MIT 发布，其他随附组件分别保留原有许可。再分发前请阅读[第三方说明](../THIRD_PARTY_NOTICES.md)。

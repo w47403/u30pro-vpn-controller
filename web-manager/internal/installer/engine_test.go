@@ -329,6 +329,58 @@ func TestBootIsEmptyOffAndReentryKeepsKeyAndPackage(t *testing.T) {
 		t.Fatalf("installed %d times", installs)
 	}
 }
+func TestEnhancedBootPinsBinariesAndPreservesUserRules(t *testing.T) {
+	e, _, fs, module := fixtureEngine(t)
+	preparedFixture(t, e, fs, module)
+	boot := func() error {
+		_, err := e.Boot(context.Background(), module)
+		return err
+	}
+	if err := boot(); err != nil {
+		t.Fatal(err)
+	}
+	m := manager.NewForTest(fs.Local(Base))
+	rules, err := m.Routes()
+	if err != nil || len(rules) != 4 {
+		t.Fatalf("initial routing: %v %v", rules, err)
+	}
+	for _, r := range rules {
+		if len(r.Lines) != 0 {
+			t.Fatal("unexpected initial rule", r.Bucket)
+		}
+	}
+	p, err := m.Policy()
+	if err != nil || p.Failover || p.Hours != 0 {
+		t.Fatal("scheduled activity enabled on first boot")
+	}
+	if err := fs.Atomic(Base+"/cache/u30-direct.yaml", []byte("payload: [\"DOMAIN-SUFFIX,example.org\"]\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := boot(); err != nil {
+		t.Fatal(err)
+	}
+	rules, err = m.Routes()
+	if err != nil || rules[2].Bucket != "direct" || strings.Join(rules[2].Lines, "") != "example.org" {
+		t.Fatal("reboot lost user routing")
+	}
+	for _, name := range []string{"vpnwatch", "cache/cn-domains.mrs", "cache/cn-addresses.mrs"} {
+		path := fs.Local(Base + "/" + name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("modified"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if ErrorCode(boot()) != "payload_mismatch" {
+			t.Fatal("accepted changed payload", name)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestBootResumesAfterTrustJournalInterruption(t *testing.T) {
 	e, h, fs, module := fixtureEngine(t)
 	preparedFixture(t, e, fs, module)

@@ -2,9 +2,9 @@
 
 [English](install.en.md) · [设备准备](setup.md) · [项目首页](../README.md) · [使用说明](usage.md) · [常见问题](faq.md)
 
-当前版本为 **`v1.3.0`，仅用于首次安装**。可以选择 Magisk 模块 ZIP 或 Android 安装器 APK，两者安装同一个模块，都需要 U30 Pro 已有兼容的 Magisk。
+当前版本为 **`v1.4.0-rc.1`，仅用于首次安装**。可以选择 Magisk 模块 ZIP 或 Android 安装器 APK，两者安装同一个模块，都需要 U30 Pro 已有兼容的 Magisk。
 
-已在自用 U30 Pro 实测，日常使用正常，详见[测试记录](testing.md)。本项目不获取 root、不刷写固件，也不覆盖升级已有的 alpha 或私有部署。
+本候选版尚未在空白设备上完成全流程安装，详见[测试记录](testing.md)。本项目不获取 root、不刷写固件，也不覆盖升级已有的 alpha 或私有部署。
 
 设备还没有 root，或者尚未安装 UFI？先看[从设备准备到 VPN 可用](setup.md)，其中有 B23 root 记录和 UFI 准备步骤。
 
@@ -32,12 +32,12 @@ Magisk 版本码是最低检查值，不是升级建议。若使用[本文记录
 
 ## 下载哪些文件
 
-在 [v1.3.0 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0) 的 Assets 下载：
+在 [v1.4.0-rc.1 Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1) 的 Assets 下载：
 
 | 文件 | 用途 |
 | --- | --- |
-| `U30ProVPN-1.3.0-Magisk.zip` | 用 Magisk 安装模块 |
-| `U30ProVPN-1.3.0-Installer.apk` | 可选的 U30 Pro 本机安装入口，内嵌同一个 ZIP |
+| `U30ProVPN-1.4.0-rc.1-Magisk.zip` | 用 Magisk 安装模块 |
+| `U30ProVPN-1.4.0-rc.1-Installer.apk` | 可选的 U30 Pro 本机安装入口，内嵌同一个 ZIP |
 | `U30ProVPN.txt` | 首次录入订阅需要的 UFI 网页插件，两种入口都需手动导入 |
 | `SHA256SUMS` | 下载文件的 SHA-256 校验清单 |
 | `APK-CERTIFICATE.txt` | APK 签名信息与证书指纹 |
@@ -66,16 +66,16 @@ U30 Pro 需要能访问 GitHub 和固定 IPv4 DNS `223.5.5.5:53`。下载失败�
 ## 方式一：使用 Magisk ZIP
 
 1. 把模块 ZIP 传到 **U30 Pro 本机**，保持设备联网。
-2. 在 Magisk 的“模块”中选择从本地存储安装，选中 `U30ProVPN-1.3.0-Magisk.zip`。
+2. 在 Magisk 的“模块”中选择从本地存储安装，选中 `U30ProVPN-1.4.0-rc.1-Magisk.zip`。
 3. 等待核心下载与校验，确认 Magisk 显示模块已暂存后重启。这一步只暂存模块，不开启 VPN，也不改动热点路由或安装控制 APK。
 4. 重启并等初始化完成，在 Magisk 模块卡片点“操作 / Action”，打开“VPN 控制”。首次应显示 **VPN 已关闭、无节点、未保存订阅**。
 5. 按下文导入 UFI 插件并录入订阅。
 
 ## 方式二：使用 Android 安装器 APK
 
-安装器要装在 **U30 Pro 上**。它的包名为 `com.codex.u30vpn.installer`；日常圆屏控制应用为 `com.codex.u30vpn`。
+安装器要装在 **U30 Pro 上**。它的包名为 `io.github.w47403.u30installer`；日常圆屏控制应用为 `com.codex.u30vpn`。
 
-1. 通过已有的设备管理方式安装 `U30ProVPN-1.3.0-Installer.apk`，打开“U30 Pro VPN 安装”。如需安装来源权限，按系统提示授权。
+1. 通过已有的设备管理方式安装 `U30ProVPN-1.4.0-rc.1-Installer.apk`，打开“U30 Pro VPN 安装”。如需安装来源权限，按系统提示授权。
 2. 点“安装模块”，在 Magisk 提示中允许本次 root 授权。
 3. 等待“模块已暂存”，再点“现在重启”，或稍后自行重启。应用不会自动重启。
 4. 重启后打开安装器，点“打开控制”，也可使用 Magisk 模块 Action。首次应为 VPN 关闭、未配置订阅，然后继续下文。
@@ -88,8 +88,8 @@ U30 Pro 需要能访问 GitHub 和固定 IPv4 DNS `223.5.5.5:53`。下载失败�
 确认连接目标是 U30 Pro 后，在下载目录执行；有多个连接时先选择正确的设备：
 
 ```sh
-adb install "U30ProVPN-1.3.0-Installer.apk"
-adb shell am start --user 0 -n com.codex.u30vpn.installer/.MainActivity
+adb install "U30ProVPN-1.4.0-rc.1-Installer.apk"
+adb shell am start --user 0 -n io.github.w47403.u30installer/com.codex.u30vpn.installer.MainActivity
 ```
 
 ADB 用于安装和打开 APK，模块安装仍需设备已有 Magisk 和本次 root 授权。安装器通过 `magisk --install-module` 安装内嵌 ZIP，不接受自定义模块 URL；在线核心下载由 root helper 完成。没有 APK 安装入口时，可使用 Magisk ZIP。
@@ -100,7 +100,7 @@ ADB 用于安装和打开 APK，模块安装仍需设备已有 Magisk 和本次 
 
 1. 用手机或电脑连接 U30 Pro 网络，打开现有的 UFI-TOOLS 网页，登录并确认 root 高级功能可用。
 2. 进入“插件功能 → 添加插件(.txt文件) → 提交”，导入 Release 中的 `U30ProVPN.txt`。
-3. 打开 VPN 插件，在“订阅”中粘贴自己的 HTTPS 订阅 URL，点保存/更新，等节点出现。**保存订阅后 VPN 仍保持关闭。**
+3. 打开 VPN 插件，在“订阅 → 添加订阅”中填写名称和 HTTPS 链接，添加后点“切换”，等节点出现。**启用订阅后 VPN 仍保持关闭。**
 4. 在网页或圆屏主动开启 VPN，等待实际运行状态，再用热点客户端检查 DNS 与 HTTPS 联网。
 5. 需要延迟结果时，在运行中的圆屏节点页点底部“刷新”，或左滑普通节点后点“测速”。没有后台全节点定时测速，首次没有延迟值是正常的。
 

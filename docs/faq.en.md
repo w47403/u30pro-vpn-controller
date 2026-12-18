@@ -6,7 +6,7 @@ For everyday controls, see [Usage](usage.en.md). For the supported device profil
 
 ## 1. Can I use it immediately after downloading source, building an APK or importing the plugin?
 
-Use one of the installation packages from the [Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0): the Magisk ZIP or the installer APK. Both go on the U30 Pro and install the same module. The module prepares the backend and controller; importing `U30ProVPN.txt` adds the web interface to your existing UFI.
+Use one of the installation packages from the [Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1): the Magisk ZIP or the installer APK. Both go on the U30 Pro and install the same module. The module prepares the backend and controller; importing `U30ProVPN.txt` adds the web interface to your existing UFI.
 
 The device downloads the official Mihomo core during installation. After reboot, enter your own subscription through UFI and enable VPN. To explore the interface without a device, use the [offline preview](usage.en.md#preview-on-a-computer).
 
@@ -36,7 +36,7 @@ The bottom **Refresh** on the round-screen Nodes page tests the whole list. Top-
 
 ## 6. Are nodes tested automatically? How does Auto work, and what do missing/failed results mean?
 
-There are no periodic external node tests. A complete manual round can choose an inner `Auto` exit from successful results, while preserving your outer manual selection. If your outer selection is `Auto`, that choice affects the current exit. Local status polls and the gateway supervisor continue to check runtime state.
+Scheduled group checks are opt-in. A complete manual round can choose an inner `Auto` exit from successful results, while preserving your outer manual selection. If your outer selection is `Auto`, that choice affects the current exit. Local status polls and the gateway supervisor continue to check runtime state.
 
 Results are latency in milliseconds to `https://www.gstatic.com/generate_204`, expecting HTTP 204. Missing means unmeasured; failed means that check did not pass. A failed check can be specific to the target or current network. Results are not bandwidth measurements, and refreshing status does not renew them.
 
@@ -52,7 +52,7 @@ Add or change the URL in UFI's Subscription tab. The round screen updates the sa
 
 Download, parse and validation failures keep the previous configuration. If applying the configuration fails, the manager attempts to restore it. For an incomplete-recovery error, refresh and check the actual running state and exit before continuing.
 
-If a selected node disappears from a successful update, selection falls back to `Auto` with a notice. Updating while VPN is enabled also checks the current exit's HTTPS connectivity once; this does not enable periodic tests.
+Refresh stops and keeps the old configuration if a manual selection disappears. Updating while VPN is enabled also checks the current exit's HTTPS connectivity once; this does not enable periodic tests.
 
 ## 9. Why is the shortcut missing? Are system permission and a notification required?
 
@@ -74,6 +74,6 @@ The native build defaults to an unsigned APK. Installation needs signing; updati
 
 ## 12. How should I report or redistribute safely? Does MIT cover the core and all dependencies?
 
-[Report a problem](https://github.com/zj-yzj/u30pro-vpn-controller/issues) with the model, firmware, version, steps and error category. Review logs and screenshots before sharing: remove subscription URLs, credentials, keys, providers, state, trust and backups.
+[Report a problem](https://github.com/w47403/u30pro-vpn-controller/issues) with the model, firmware, version, steps and error category. Review logs and screenshots before sharing: remove subscription URLs, credentials, keys, providers, state, trust and backups.
 
 Original code and documentation use [MIT](../LICENSE). Mihomo, UFI-TOOLS, Magisk, Android and other dependencies retain their upstream licenses. The separate B23 root and UFI material archives are not given a blanket license under this project's MIT terms. UFI-TOOLS itself is published by Minikano / kanoqwq under MIT; other bundled components retain their own licenses. See [Third-party notices](../THIRD_PARTY_NOTICES.md) before redistribution.

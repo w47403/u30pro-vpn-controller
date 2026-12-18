@@ -45,3 +45,9 @@ test('ZIP output is deterministic, contains POSIX execute modes and no traversal
   assert.throws(()=>zipFiles([{path:'../oops',data:Buffer.alloc(0),mode:0o600}]),/Unsafe/);
   assert.throws(()=>zipFiles([...files,...files]),/Duplicate/);
 });
+
+test('Local domain rules skip comments and broad TLDs and reject unknown syntax',async()=>{
+  const {domainRules}=await import('./rules.mjs');
+  assert.equal(domainRules('#disabled\nserver=/top/114.114.114.114\nserver=/example.org/114.114.114.114\n'),'+.example.org\n');
+  assert.throws(()=>domainRules('server=/example.org/1.2.3.4'));
+});

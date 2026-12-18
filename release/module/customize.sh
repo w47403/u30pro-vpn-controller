@@ -12,6 +12,7 @@ set_perm "$MODPATH/service.sh" 0 0 0700
 set_perm "$MODPATH/action.sh" 0 0 0700
 set_perm "$MODPATH/uninstall.sh" 0 0 0700
 set_perm "$MODPATH/payload/webctl" 0 0 0700
+set_perm "$MODPATH/payload/vpnwatch" 0 0 0700
 set_perm "$MODPATH/payload/webbridge" 0 0 0700
 set_perm "$MODPATH/payload/control.sh" 0 0 0700
 set_perm "$MODPATH/payload/vpn-service.sh" 0 0 0700

@@ -4,7 +4,7 @@
 
 If this is your first time using the project, work through these steps: **check the firmware → back up and verify your device's critical partitions → get working Magisk root → install UFI and enable its advanced features → install the VPN module → add your own subscription → test from a hotspot client**. Skip any steps you have already completed.
 
-The current v1.3.0 release supports **MU5358 / `U30ProV1.0.0B23` / Android API 35**. Rooting the device and installing the VPN are separate steps: downloading this project's APK or ZIP does not root a stock device.
+The current v1.4.0-rc.1 release supports **MU5358 / `U30ProV1.0.0B23` / Android API 35**. Rooting the device and installing the VPN are separate steps: downloading this project's APK or ZIP does not root a stock device.
 
 Download these before powering off the device:
 
@@ -13,7 +13,7 @@ Download these before powering off the device:
 | Backup support package | [Pinned reader, two-pass checker and guide](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-backup-tools-20261019/U30Pro-B23-Backup-Tools-20261019.zip) |
 | B23 root kit | [Flashing tools, download-mode driver and matching Magisk](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip) |
 | UFI installation materials | [Full UFI, ADB tools and manual](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/ufi-tools-archive-20261019/U30Pro-UFI-Tools-Archive-20261019.zip) |
-| VPN installation files | Choose the module ZIP or installer APK from [v1.3.0](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0), plus `U30ProVPN.txt` |
+| VPN installation files | Choose the module ZIP or installer APK from [v1.4.0-rc.1](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1), plus `U30ProVPN.txt` |
 
 Provide your own Windows computer, data cable, working network and subscription. The device also downloads the official Mihomo core during first installation. Source-reference packages are optional and are not needed to run the tools.
 
@@ -25,7 +25,7 @@ Provide your own Windows computer, data cable, working network and subscription.
 | B23, with Magisk root but no UFI yet | Prepare UFI in step 3 |
 | B23, not yet rooted | Read step 2 and the B23 rooting record first; prepare matching tools, your own device backups and a recovery method |
 | B24, U30 Pro AI, MU5353 or another firmware/model | The current installer rejects these; do not continue with the B23 installation steps |
-| An older version, alpha or another deployment already installed | Read [Installation and recovery](install.en.md) first; v1.3.0 has no upgrade path over an existing deployment |
+| An older version, alpha or another deployment already installed | Read [Installation and recovery](install.en.md) first; v1.4.0-rc.1 has no upgrade path over an existing deployment |
 
 Record the full model, hardware version and firmware version from the stock screen or management page. `MU5358` is only the model name; devices with the same model can still differ in boot partitions, firmware and rooting method.
 
@@ -66,7 +66,7 @@ The maintainer rooted the tested B23 device. The kit and steps are recorded sepa
 
 Before a first flash, complete the [two-read critical-partition backup and conditional recovery preparation](backup-b23.en.md). Download the support package in advance. Backup uses download mode and does not require root or ADB first; the original one-click root script does not back up for you. This prepares limited recovery of your device's critical partitions, not complete stock firmware or a guaranteed unbrick route.
 
-If you need the same kit, download the [third-party B23 toolkit archive ZIP](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip) ([separate archive Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/b23-rootkit-archive-20261019)). This historical mirror is separate from the VPN controller's v1.3.0 installation packages. Skip it if root already works; do not reflash to install the VPN.
+If you need the same kit, download the [third-party B23 toolkit archive ZIP](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip) ([separate archive Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/b23-rootkit-archive-20261019)). This historical mirror is separate from the VPN controller's v1.4.0-rc.1 installation packages. Skip it if root already works; do not reflash to install the VPN.
 
 Read the root record before proceeding. This third-party package includes a script that attempts at every boot to enable wireless ADB on TCP `5555`, relax authentication and disable update components. Its automatic script has no backup step. The archive preserves the supplied tool bytes, and no fresh flash test was performed. Apart from the supplied Magisk APK whose official file identity has been confirmed, other components' original authors and redistribution licenses remain unconfirmed. The project's MIT license does not cover the toolkit. A first flash still requires your own stock backups and a matching recovery method; the archive provides no complete recovery guarantee.
 
@@ -153,14 +153,14 @@ Opening the UFI page confirms only that the web service is reachable. A working 
 
 The VPN controller's installation packages provide this project's plugin, retain UFI's author attribution and do not embed a UFI installer or rooting tools. The UFI installation materials and B23 toolkit are provided as separate third-party historical archives.
 
-## 4. Install v1.3.0
+## 4. Install v1.4.0-rc.1
 
-Check the [installation requirements](install.en.md#before-installation), then open the [v1.3.0 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0). Download `U30ProVPN.txt` and choose one installation route:
+Check the [installation requirements](install.en.md#before-installation), then open the [v1.4.0-rc.1 Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1). Download `U30ProVPN.txt` and choose one installation route:
 
 | Route | What to do |
 | --- | --- |
-| Magisk ZIP | Download `U30ProVPN-1.3.0-Magisk.zip`, transfer it to the U30 Pro, and select it in Magisk under Modules → Install from storage |
-| Android APK | Install `U30ProVPN-1.3.0-Installer.apk` on the U30 Pro, open “U30 Pro VPN 安装,” tap “安装模块” (Install module) and grant root |
+| Magisk ZIP | Download `U30ProVPN-1.4.0-rc.1-Magisk.zip`, transfer it to the U30 Pro, and select it in Magisk under Modules → Install from storage |
+| Android APK | Install `U30ProVPN-1.4.0-rc.1-Installer.apk` on the U30 Pro, open “U30 Pro VPN 安装,” tap “安装模块” (Install module) and grant root |
 
 Before manually selecting the ZIP, confirm that Magisk has no installed or pending-reboot module with the same ID: both `/data/adb/modules/codex_u30pro_vpn` and `/data/adb/modules_update/codex_u30pro_vpn` must be absent. Preserve uncertain directories and review them first. Magisk can replace same-ID staged content before this project's checks run; see [Before installation](install.en.md#before-installation). Do not run both installation routes at the same time.
 
@@ -171,7 +171,7 @@ The first launch should show **VPN off, no nodes and no saved subscription**. Th
 ## 5. Add your subscription and start using it
 
 1. In UFI, use “插件功能 → 添加插件(.txt文件) → 提交” (Plugins → Add .txt plugin → Submit) to import the downloaded `U30ProVPN.txt`.
-2. Open the VPN plugin's Subscription tab, enter your own working HTTPS subscription URL, choose Save and update, and wait for nodes to appear.
+2. Open the VPN plugin's Subscription tab, enter your own working HTTPS subscription URL, choose Add and then Switch (切换), and wait for nodes to appear.
 3. Select a node in the round-screen app or web panel and enable VPN yourself. Saving a subscription does not enable VPN automatically.
 4. To check latency, tap Refresh at the bottom of the round-screen Nodes page for a full-list test, or hold an ordinary node, swipe left and tap Test for that node. There are no scheduled all-node tests.
 

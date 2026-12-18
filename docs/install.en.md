@@ -2,7 +2,7 @@
 
 [简体中文](install.md) · [Device preparation](setup.en.md) · [Project home](../README.en.md) · [Usage](usage.en.md) · [FAQ](faq.en.md)
 
-For **v1.3.0**, choose the Magisk ZIP or the Android installer APK. Both install the same module on the U30 Pro. Magisk and UFI-TOOLS must already be working; this release prepares a fresh installation and does not upgrade an existing alpha or private deployment.
+For **v1.4.0-rc.1**, choose the Magisk ZIP or the Android installer APK. Both install the same module on the U30 Pro. Magisk and UFI-TOOLS must already be working; this release prepares a fresh installation and does not upgrade an existing alpha or private deployment.
 
 If the device is not rooted or UFI is not installed, start with [Device preparation to working VPN](setup.en.md), which includes the B23 rooting record and UFI setup.
 
@@ -37,12 +37,12 @@ For manual ZIP installation, Magisk can replace same-ID staged content before th
 
 ## Files to download
 
-Open the [v1.3.0 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0) and download from **Assets**:
+Open the [v1.4.0-rc.1 Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1) and download from **Assets**:
 
 | File | Purpose |
 | --- | --- |
-| `U30ProVPN-1.3.0-Magisk.zip` | Install through Magisk on the U30 Pro |
-| `U30ProVPN-1.3.0-Installer.apk` | Android entry on the U30 Pro, containing the same ZIP |
+| `U30ProVPN-1.4.0-rc.1-Magisk.zip` | Install through Magisk on the U30 Pro |
+| `U30ProVPN-1.4.0-rc.1-Installer.apk` | Android entry on the U30 Pro, containing the same ZIP |
 | `U30ProVPN.txt` | Import into UFI to enter your first subscription |
 | `SHA256SUMS` | Checksums for the downloads |
 
@@ -68,7 +68,7 @@ Upstream addresses are resolved through IPv4 DNS `223.5.5.5:53`. That service an
 
 ## Route 1: Magisk ZIP
 
-1. Transfer `U30ProVPN-1.3.0-Magisk.zip` to the **U30 Pro itself**.
+1. Transfer `U30ProVPN-1.4.0-rc.1-Magisk.zip` to the **U30 Pro itself**.
 2. In Magisk, open **Modules**, install from local storage and select the ZIP.
 3. Wait for preparation and the core download to finish. When Magisk confirms staging, reboot.
 4. After startup, use the module card's **Action** to open “VPN 控制”. Allow initialization to finish if it is not ready yet.
@@ -78,7 +78,7 @@ Upstream addresses are resolved through IPv4 DNS `223.5.5.5:53`. That service an
 
 Install this APK on the **U30 Pro**, using your usual device-management method.
 
-1. Install `U30ProVPN-1.3.0-Installer.apk` and open “U30 Pro VPN 安装”.
+1. Install `U30ProVPN-1.4.0-rc.1-Installer.apk` and open “U30 Pro VPN 安装”.
 2. Tap **安装模块** (Install module) and approve its root request in Magisk.
 3. Wait for confirmed staging, then tap **现在重启** (Reboot now), or reboot later yourself.
 4. After reboot, reopen the installer and tap **打开控制** (Open control), or use the Magisk module's Action.
@@ -90,11 +90,11 @@ Install this APK on the **U30 Pro**, using your usual device-management method.
 With the U30 Pro selected as your ADB target, run from the download directory:
 
 ```sh
-adb install "U30ProVPN-1.3.0-Installer.apk"
-adb shell am start --user 0 -n com.codex.u30vpn.installer/.MainActivity
+adb install "U30ProVPN-1.4.0-rc.1-Installer.apk"
+adb shell am start --user 0 -n io.github.w47403.u30installer/com.codex.u30vpn.installer.MainActivity
 ```
 
-Select the correct target first if multiple devices are connected. The installer package is `com.codex.u30vpn.installer`; the everyday controller is `com.codex.u30vpn`. ADB transfers and opens the installer; module installation still needs Magisk and root consent on the U30 Pro.
+Select the correct target first if multiple devices are connected. The installer package is `io.github.w47403.u30installer`; the everyday controller is `com.codex.u30vpn`. ADB transfers and opens the installer; module installation still needs Magisk and root consent on the U30 Pro.
 
 The installer verifies its embedded ZIP and calls `magisk --install-module`. It has no `INTERNET` permission; the root helper downloads the core. Reboot is explicit. If the result times out or is unknown, inspect Magisk's module state before retrying: a lost result does not mean installation rolled back.
 
@@ -104,7 +104,7 @@ The installer verifies its embedded ZIP and calls `magisk --install-module`. It 
 
 1. Connect a phone or computer to the U30 Pro network and log into your existing UFI-TOOLS.
 2. Use **插件功能 → 添加插件(.txt文件) → 提交** (Plugins → Add .txt plugin → Submit) to import `U30ProVPN.txt`.
-3. Open the VPN plugin's Subscription tab, enter your own HTTPS subscription URL and choose **Save and update**.
+3. Open the VPN plugin's Subscription tab, enter your own HTTPS subscription URL and choose **Add** and then **Switch** (切换).
 4. Wait for nodes to appear. Saving the first subscription keeps VPN off.
 5. Enable VPN from the web panel or round-screen app, wait for the running state, then check DNS and HTTPS from a hotspot client.
 
@@ -155,7 +155,7 @@ If teardown reports **cleanup deferred**, preserve the data and recovery access.
 | No web panel | Import `U30ProVPN.txt` and check UFI login and root access |
 | Cleanup deferred or networking unexpected after removal | Keep recovery access and review actual VPN/module state before further changes |
 
-Report your version, firmware, installation route and error category in [project issues](https://github.com/zj-yzj/u30pro-vpn-controller/issues). Remove private data from logs and screenshots before sharing.
+Report your version, firmware, installation route and error category in [project issues](https://github.com/w47403/u30pro-vpn-controller/issues). Remove private data from logs and screenshots before sharing.
 
 ## Manual recovery after Magisk removed a deferred module
 

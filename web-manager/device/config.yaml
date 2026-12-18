@@ -27,6 +27,33 @@ proxy-groups:
     type: select
     use: [Subscription]
     empty-fallback: REJECT
+rule-providers:
+  u30-reject:
+    type: file
+    behavior: classical
+    path: ./u30-reject.yaml
+  u30-vpn:
+    type: file
+    behavior: classical
+    path: ./u30-vpn.yaml
+  u30-direct:
+    type: file
+    behavior: classical
+    path: ./u30-direct.yaml
+  u30-all:
+    type: file
+    behavior: classical
+    path: ./u30-all.yaml
+  cn-domains:
+    type: file
+    behavior: domain
+    format: mrs
+    path: ./cn-domains.mrs
+  cn-addresses:
+    type: file
+    behavior: ipcidr
+    format: mrs
+    path: ./cn-addresses.mrs
 rules:
   - 'DOMAIN-REGEX,^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)[a-zA-Z0-9]+\.(xn--ngstr-lra8j|gvt1)\.com$,DIRECT'
   - DOMAIN-SUFFIX,xn--ngstr-lra8j.com,VPN
@@ -36,6 +63,13 @@ rules:
   - DOMAIN,dl.google.com,VPN
   - DOMAIN,dl-ssl.google.com,VPN
   - DOMAIN,redirector.c.play.google.com,VPN
+  - RULE-SET,u30-reject,REJECT,no-resolve
+  - RULE-SET,u30-vpn,VPN,no-resolve
+  - RULE-SET,u30-direct,DIRECT,no-resolve
+  - RULE-SET,u30-all,VPN,no-resolve
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - RULE-SET,cn-domains,DIRECT
+  - RULE-SET,cn-addresses,DIRECT,no-resolve
   - MATCH,VPN
 hosts:
   ufi.ztedevice.com: 192.168.0.1
@@ -54,7 +88,7 @@ dns:
 tun:
   enable: true
   device: U30VPN
-  stack: mips
+  stack: mixed
   auto-route: false
   auto-redirect: false
   auto-detect-interface: false

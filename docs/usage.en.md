@@ -2,11 +2,11 @@
 
 [中文](usage.md) · [English](usage.en.md) · [Home](../README.en.md) · [FAQ](faq.en.md)
 
-This guide covers **v1.3.0**, with round-screen controller version code `8`. The app interface is currently Chinese. For a new installation, start with [Installation and recovery](install.en.md).
+This guide covers **v1.4.0-rc.1**, with round-screen controller version code `9`. The app interface is currently Chinese. For a new installation, start with [Installation and recovery](install.en.md).
 
 ## Before using a device
 
-After installing the module and rebooting, open “VPN 控制” from the Magisk module's **Action** or the installer's **Open control** button. The first installation has VPN off and no subscription. Import `U30ProVPN.txt` into your existing UFI-TOOLS, save your own URL and wait for nodes to appear.
+After installing the module and rebooting, open “VPN 控制” from the Magisk module's **Action** or the installer's **Open control** button. The first installation has VPN off and no subscription. Import `U30ProVPN.txt` into your existing UFI-TOOLS, add your own URL and tap 切换 and wait for nodes to appear.
 
 ## Native Home and exiting
 
@@ -41,9 +41,8 @@ Open **More → Subscription** (“订阅”) and tap **Update saved subscriptio
 
 ### Add, change or reuse a URL in the web panel
 
-1. Open UFI's **Subscription** tab, enter your HTTPS URL and choose **Save and update** (“保存并更新”).
-2. For later updates, use **Update saved subscription** (“更新已保存的订阅”) without entering it again.
-3. Wait for completion and check the node count and notices. The first subscription keeps VPN off. If a previously selected node disappears, selection falls back to `Auto` with a notice.
+1. In 订阅, tap 添加订阅, enter a name and HTTPS URL, then tap 切换 to load the nodes.
+2. Use 立即更新 to refresh the active subscription. If a manual selection disappears, the current configuration is preserved.
 
 Subscriptions can contain Clash/Mihomo-style inline `proxies` or a list of node mappings. Downloads require HTTPS on port 443, 8443 or 2096, valid TLS and a reachable public IPv4 source. Keep the URL private; it may contain credentials. More restrictions and update troubleshooting are in the [FAQ](faq.en.md).
 
@@ -76,12 +75,12 @@ Web Refresh reads status; the round-screen Nodes Refresh starts a full-list test
 | Foreground/shortcut status polls, web Refresh | Reads local state | Unchanged |
 | One-node test | Measures that node against the fixed target | Unchanged |
 | Full manual test | Measures current subscription nodes | A complete round can choose inner `Auto`; outer `VPN` is preserved |
-| Apply subscription with VPN enabled | Downloads subscription and checks current exit HTTPS | Keeps a surviving selection, otherwise falls back to `Auto` |
+| Apply subscription with VPN enabled | Downloads subscription and checks current exit HTTPS | Preserves the previous configuration if a manual selection disappears |
 | Gateway supervisor | Checks local process, TUN and routing state | Unchanged |
 
 The test target is `https://www.gstatic.com/generate_204`, expecting HTTP 204. A result describes that check at that time. Reading status does not refresh its timestamp.
 
-There are **no periodic external node tests**. The provider has no `health-check`; both `VPN` and `Auto` are `select` groups, with no `url-test` or periodic `interval`. `Auto` uses the results of a complete manual round. Normal VPN traffic, DNS, downloads and requested actions still use the network.
+Scheduled group checks are opt-in. The provider has no `health-check`; both `VPN` and `Auto` are `select` groups, with no `url-test` or periodic `interval`. `Auto` uses the results of a complete manual round. Normal VPN traffic, DNS, downloads and requested actions still use the network.
 
 ## Preview on a computer
 
@@ -112,4 +111,4 @@ See [Building](building.en.md) for web checks, Android toolchains and signing, G
 
 ## Reporting problems and device acceptance
 
-Include the app/source version, firmware, steps, running state and error category in [GitHub issues](https://github.com/zj-yzj/u30pro-vpn-controller/issues). Remove subscription URLs, node credentials, keys, provider/trust/state files, raw logs and backups before sharing material. Device use and recorded checks are in [Testing](testing.en.md).
+Include the app/source version, firmware, steps, running state and error category in [GitHub issues](https://github.com/w47403/u30pro-vpn-controller/issues). Remove subscription URLs, node credentials, keys, provider/trust/state files, raw logs and backups before sharing material. Device use and recorded checks are in [Testing](testing.en.md).

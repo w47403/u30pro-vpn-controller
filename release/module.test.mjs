@@ -57,9 +57,25 @@ test('Module hooks delegate boot/uninstall without executing networking commands
 });
 test('Customize restores every executable manifest mode before strict preparation',async()=>{
   const source=await readFile(path.join(here,'module/customize.sh'),'utf8');
-  for(const name of ['customize.sh','service.sh','action.sh','uninstall.sh','u30setup','payload/webctl','payload/webbridge','payload/control.sh','payload/vpn-service.sh']){
+  for(const name of ['customize.sh','service.sh','action.sh','uninstall.sh','u30setup','payload/webctl','payload/vpnwatch','payload/webbridge','payload/control.sh','payload/vpn-service.sh']){
     const directive='set_perm "$MODPATH/'+name+'" 0 0 0700';
     assert.ok(source.includes(directive),name+' must be executable at prepare');
     assert.ok(source.indexOf(directive)<source.indexOf('"$MODPATH/u30setup" prepare'));
   }
+});
+
+test('Policy service runs only after successful installation and skips disabled modules',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'u30-service-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const service=await readFile(path.join(here,'module/service.sh'),'utf8');
+  const script=service.replace('/system/bin/nohup /system/bin/setsid','echo').replace(/ <\/dev\/null.*&/,'');
+  await writeFile(path.join(root,'service.sh'),script);
+  await writeFile(path.join(root,'u30setup'),'#!/bin/sh\nexit "$BOOT_STATUS"\n',{mode:0o700});
+  const boot=status=>spawnSync(bash,[path.join(root,'service.sh')],{encoding:'utf8',env:{...process.env,BOOT_STATUS:String(status)}});
+  assert.equal(boot(1).status,1);
+  assert.equal(boot(1).stdout,'');
+  assert.equal(boot(0).stdout.trim(),'/data/adb/u30pro-vpn/vpnwatch run');
+  assert.match(service,/\/data\/adb\/u30pro-vpn\/vpnwatch run/);
+  await writeFile(path.join(root,'disable'),'');
+  assert.equal(boot(0).stdout,'');
 });

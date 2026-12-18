@@ -11,8 +11,9 @@ function EntryBytes($Entry) {
 }
 $assetsRoot=(Resolve-Path -LiteralPath $Assets).Path
 $report=Get-Content -LiteralPath (Join-Path $assetsRoot 'release-manifest.json') -Raw | ConvertFrom-Json
-if ($report.sourceDirty -or $report.version -ne '1.3.0' -or $report.core.bundled) { throw 'Unexpected release provenance.' }
-[string[]]$payloadAssets=@('U30ProVPN-1.3.0-Magisk.zip','U30ProVPN-1.3.0-Installer.apk','U30ProVPN.txt','APK-CERTIFICATE.txt')
+if ($report.sourceDirty -or $report.version -ne '1.4.0-rc.1' -or $report.core.bundled) { throw 'Unexpected release provenance.' }
+if ($report.sourceRepository -ne 'https://github.com/w47403/u30pro-vpn-controller' -or $report.sourceCommit -cnotmatch '^[a-f0-9]{40}$' -or !$report.freshInstallOnly) { throw 'Missing fork provenance.' }
+[string[]]$payloadAssets=@('U30ProVPN-1.4.0-rc.1-Magisk.zip','U30ProVPN-1.4.0-rc.1-Installer.apk','U30ProVPN.txt','APK-CERTIFICATE.txt')
 $checksums=Read-ChecksumInventory @(Get-Content -LiteralPath (Join-Path $assetsRoot 'SHA256SUMS')) @($payloadAssets + 'release-manifest.json')
 foreach ($name in $checksums.Keys) {
     $expected=$checksums[$name]
@@ -46,7 +47,7 @@ try {
         if ($bytes.Length -ne $record.bytes -or (Digest $bytes) -ne $record.sha256) { throw ('Payload mismatch: ' + $record.path) }
         if ((($entry.ExternalAttributes -shr 16) -band 511) -ne $record.mode) { throw ('ZIP mode mismatch: ' + $record.path) }
     }
-    foreach ($name in @('u30setup','payload/webctl','payload/webbridge')) {
+    foreach ($name in @('u30setup','payload/webctl','payload/vpnwatch','payload/webbridge')) {
         $bytes=EntryBytes ($zip.GetEntry($name))
         if ($bytes[0] -ne 127 -or [Text.Encoding]::ASCII.GetString($bytes,1,3) -ne 'ELF' -or $bytes[4] -ne 2 -or $bytes[18] -ne 183) { throw "Wrong executable target: $name" }
     }
@@ -57,7 +58,13 @@ try {
     $supervisor=[Text.Encoding]::UTF8.GetString((EntryBytes ($zip.GetEntry('payload/vpn-service.sh'))))
     $configDigest=Digest (EntryBytes ($zip.GetEntry('payload/config.yaml')))
     if ($supervisor -match '@@[A-Z_]+@@' -or !$supervisor.Contains($report.core.sha256) -or !$supervisor.Contains($configDigest)) { throw 'Supervisor pins missing.' }
-    foreach ($license in @('licenses/PROJECT-LICENSE','licenses/FORGE-LICENSE.txt','licenses/APACHE-2.0.txt','licenses/go/LICENSE','licenses/yaml.v3/LICENSE','licenses/yaml.v3/NOTICE')) {
+    $config=[Text.Encoding]::UTF8.GetString((EntryBytes ($zip.GetEntry('payload/config.yaml'))))
+    foreach ($name in @('cn-domains','cn-addresses')) {
+        $rule=@($report.rules | Where-Object { $_.name -ceq $name })
+        $data=EntryBytes ($zip.GetEntry("payload/$name.mrs"))
+        if ($rule.Count -ne 1 -or $rule[0].mrs -cne (Digest $data) -or !$config.Contains("./$name.mrs")) { throw "Invalid local rule data: $name" }
+    }
+    foreach ($license in @('licenses/PROJECT-LICENSE','licenses/FORGE-LICENSE.txt','licenses/APACHE-2.0.txt','licenses/go/LICENSE','licenses/yaml.v3/LICENSE','licenses/yaml.v3/NOTICE','licenses/dnsmasq-china-list/LICENSE','licenses/china-operator-ip/LICENSE')) {
         if (!$zip.GetEntry($license)) { throw "License missing: $license" }
     }
     Write-Output ('RELEASE_ASSETS_VERIFIED: ' + $manifest.files.Count + ' payload entries, all checksums/modes, arm64 ELF, embedded ZIP identity and licenses.')

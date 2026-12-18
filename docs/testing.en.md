@@ -2,13 +2,11 @@
 
 [中文](testing.md) · [Project home](../README.en.md) · [Building](building.en.md)
 
-## Device use
+## v1.4.0-rc.1
 
-The project has been tested on my own U30 Pro and works normally in daily use. This describes that device; other firmware, a fresh-device installation, power-loss recovery and a complete uninstall still need separate checks.
+Host checks cover the web panel (24 tests), packaging (14 tests), Go tests with race detection, Android signing and module integrity. Simulated installation checks preserve routing edits on reboot and reject modified binaries or rule databases. Management features were tested separately on an existing B23 deployment. Clean-device installation and removal of the complete release remain unverified.
 
-See [Installation](install.en.md) for the supported setup. On a new device, check client connectivity, stock connectivity after switching VPN off, and saved settings after a reboot.
-
-## v1.3.0 stable release checks
+## Upstream v1.3.0 stable release checks
 
 The stable release keeps the functionality tested on my own device, aligns release identifiers and advances Android version codes. These checks were rerun before publication:
 

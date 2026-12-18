@@ -1,6 +1,6 @@
 # Thin Android installer
 
-This separate `com.codex.u30vpn.installer` application embeds the exact release
+This separate `io.github.w47403.u30installer` application embeds the exact release
 Magisk ZIP supplied at build time. It requires existing, compatible Magisk 28.1
 or later and user-approved `su` access. It calls the documented
 `magisk --install-module` command; it does not write Magisk module directories
@@ -35,7 +35,7 @@ variables:
 ./installer-app/build.ps1 -JavaHome $env:JAVA_HOME -AndroidJar /path/android.jar -BuildTools /path/build-tools -ModuleZip /path/U30ProVPN.zip -OutputDir /absolute/external/apk-output
 ```
 
-The module must contain one root `module.prop` with version `1.3.0`.
+The module must contain one root `module.prop` with version `1.4.0-rc.1`.
 The builder generates `BuildConfig` with that version and the exact copied ZIP
 size/hash, runs host tests, and writes `U30ProVPNInstaller-unsigned.apk` and
 `build-manifest.json`. Android source minSdk is 26, targetSdk is 35 and the

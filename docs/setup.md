@@ -4,7 +4,7 @@
 
 第一次用这个项目，可以按这条顺序准备：**核对固件 → 备份并校验本机关键分区 → 取得可用的 Magisk root → 安装并启用 UFI → 安装 VPN 模块 → 导入自己的订阅 → 测试热点客户端**。已经完成的步骤可以跳过。
 
-当前 v1.3.0 适配的是 **MU5358 / `U30ProV1.0.0B23` / Android API 35**。Root 和 VPN 安装是两件事：下载本项目的 APK 或 ZIP 不会给原厂设备获取 root。
+当前 v1.4.0-rc.1 适配的是 **MU5358 / `U30ProV1.0.0B23` / Android API 35**。Root 和 VPN 安装是两件事：下载本项目的 APK 或 ZIP 不会给原厂设备获取 root。
 
 开始前可按这张表下载，避免设备关机后再找文件：
 
@@ -13,7 +13,7 @@
 | 备份支持包 | [固定 reader、双读校验脚本与教程](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-backup-tools-20261019/U30Pro-B23-Backup-Tools-20261019.zip) |
 | B23 root 套件 | [刷写工具、下载模式驱动与配套 Magisk](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip) |
 | UFI 安装材料 | [完整 UFI、ADB 工具和手册](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/ufi-tools-archive-20261019/U30Pro-UFI-Tools-Archive-20261019.zip) |
-| VPN 安装文件 | [v1.3.0 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0) 中选模块 ZIP 或安装器 APK，并下载 `U30ProVPN.txt` |
+| VPN 安装文件 | [v1.4.0-rc.1 Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1) 中选模块 ZIP 或安装器 APK，并下载 `U30ProVPN.txt` |
 
 自备 Windows 电脑、数据线、可用网络和自己的订阅。首次安装还会由设备联网下载官方 Mihomo 核心；源码参考包仅供查阅，不是运行必需文件。
 
@@ -25,7 +25,7 @@
 | B23，已有 Magisk root，但还没有 UFI | 从第 3 步准备 UFI |
 | B23，尚未 root | 先看第 2 步及 B23 root 记录，准备匹配的工具、本机备份和恢复办法 |
 | B24、U30 Pro AI、MU5353 或其他固件/型号 | 当前安装包不接收；不要按 B23 的安装步骤继续 |
-| 已有旧版、alpha 或其他部署 | 先看[安装与恢复](install.md)，v1.3.0 不提供覆盖升级 |
+| 已有旧版、alpha 或其他部署 | 先看[安装与恢复](install.md)，v1.4.0-rc.1 不提供覆盖升级 |
 
 在原厂屏幕或管理页的设备信息中记录完整型号、硬件版本和固件版本。`MU5358` 只是型号，同型号不代表启动分区、固件和 root 方法相同。
 
@@ -66,7 +66,7 @@ pm list packages com.minikano.f50_sms
 
 第一次刷写前，先完成[关键分区双读备份与有条件恢复准备](backup-b23.md)。支持包需提前下载，备份通过下载模式进行，不要求先取得 root 或开启 ADB；原一键 root 脚本不会替你备份。该流程提供本机关键分区的有限恢复准备，不是完整原厂固件或救砖保证。
 
-需要同一套件时，可下载[第三方 B23 工具包存档 ZIP](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip)（[独立存档 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/b23-rootkit-archive-20261019)）。这是单独的历史镜像，不属于 VPN 控制器 v1.3.0 安装包；已有可用 root 时跳过，不为安装 VPN 重刷。
+需要同一套件时，可下载[第三方 B23 工具包存档 ZIP](https://github.com/zj-yzj/u30pro-vpn-controller/releases/download/b23-rootkit-archive-20261019/U30Pro-B23-RootKit-Archive-20261019.zip)（[独立存档 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/b23-rootkit-archive-20261019)）。这是单独的历史镜像，不属于 VPN 控制器 v1.4.0-rc.1 安装包；已有可用 root 时跳过，不为安装 VPN 重刷。
 
 先读 root 记录再操作：这份第三方包内置了每次开机尝试开启 TCP `5555` 无线 ADB、放宽认证和禁用更新组件的脚本，自动脚本没有备份步骤。存档保留工具原始字节，未重新刷机验证；除已核对官方文件身份的配套 Magisk 外，其他组件的原作者与再分发许可仍未确认，工具包不适用本项目的 MIT 许可。第一次刷写仍需具备自己的原厂备份和匹配的恢复方法，存档不提供完整恢复保证。
 
@@ -153,14 +153,14 @@ await runShellWithRoot('id', 10000)
 
 VPN 控制器安装包提供本项目的插件，不修改 UFI 的作者信息，也不内嵌 UFI 安装器或 root 工具。UFI 安装材料和 B23 工具包分别作为独立的第三方历史存档提供。
 
-## 4. 安装 v1.3.0
+## 4. 安装 v1.4.0-rc.1
 
-先核对[安装条件](install.md#安装前确认)，再打开 [v1.3.0 Release](https://github.com/zj-yzj/u30pro-vpn-controller/releases/tag/v1.3.0)。下载 `U30ProVPN.txt`，再选择一种安装入口：
+先核对[安装条件](install.md#安装前确认)，再打开 [v1.4.0-rc.1 Release](https://github.com/w47403/u30pro-vpn-controller/releases/tag/v1.4.0-rc.1)。下载 `U30ProVPN.txt`，再选择一种安装入口：
 
 | 入口 | 操作 |
 | --- | --- |
-| Magisk ZIP | 下载 `U30ProVPN-1.3.0-Magisk.zip`，传到 U30 Pro，在 Magisk“模块 → 从本地安装”中选中 ZIP |
-| Android APK | 将 `U30ProVPN-1.3.0-Installer.apk` 安装到 U30 Pro，打开“U30 Pro VPN 安装”，点“安装模块”并授权 root |
+| Magisk ZIP | 下载 `U30ProVPN-1.4.0-rc.1-Magisk.zip`，传到 U30 Pro，在 Magisk“模块 → 从本地安装”中选中 ZIP |
+| Android APK | 将 `U30ProVPN-1.4.0-rc.1-Installer.apk` 安装到 U30 Pro，打开“U30 Pro VPN 安装”，点“安装模块”并授权 root |
 
 手动选 ZIP 前，确认 Magisk 没有同 ID 的已安装或待重启模块：`/data/adb/modules/codex_u30pro_vpn` 和 `/data/adb/modules_update/codex_u30pro_vpn` 都应不存在；不确定的目录先保留核查。Magisk 可能在本项目检查前替换同 ID 的暂存内容，详见[安装前确认](install.md#安装前确认)。两个入口不要同时运行。
 
@@ -171,7 +171,7 @@ VPN 控制器安装包提供本项目的插件，不修改 UFI 的作者信息�
 ## 5. 导入订阅并使用
 
 1. 在 UFI 网页打开“插件功能 → 添加插件(.txt文件) → 提交”，导入刚下载的 `U30ProVPN.txt`。
-2. 打开 VPN 插件的“订阅”页，填写自己可用的 HTTPS 订阅链接，保存/更新，等待节点出现。
+2. 打开 VPN 插件的“订阅”页，添加自己的 HTTPS 订阅，点“切换”，等待节点出现。
 3. 在圆屏或网页中选中节点，主动开启 VPN。保存订阅不会自动打开 VPN。
 4. 需要看延迟时，在圆屏节点页底部点“刷新”测整批，或按住普通节点左滑后点“测速”测这一项；没有定时全节点测速。
 

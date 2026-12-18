@@ -144,3 +144,11 @@ interface markers identifying those integrations are retained accurately.
   clone or a successfully tested restore. The package contains no device dumps,
   NV/calibration files, subscriber data or stock firmware image. See the
   [backup guide](docs/backup-b23.en.md) for the exact scope.
+
+## Bundled local routing data (enhanced module)
+
+The build converts fixed inputs to Mihomo MRS files. The module includes both
+license texts. Source and output digests are pinned in [rules.mjs](release/rules.mjs).
+
+- [dnsmasq-china-list](https://github.com/felixonmars/dnsmasq-china-list/tree/194d49c26c543fa77f420a084c9d8020312ab46e), Felix Yan, [WTFPL v2](third_party/licenses/dnsmasq-china-list/LICENSE). Active multi-label domains from accelerated-domains.china.conf become suffix matches. DNS server directives are discarded.
+- [china-operator-ip](https://github.com/gaoyifan/china-operator-ip/tree/cb6031980f38fc022c47711a9a02b4020e1e52e7), Yifan Gao, [MIT](third_party/licenses/china-operator-ip/LICENSE). china.txt supplies the IPv4 prefixes.

@@ -3,13 +3,13 @@ import {readdir,readFile,lstat,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-export const version='1.3.0';
+export const version='1.4.0-rc.1';
 export const moduleId='codex_u30pro_vpn';
 const allowed=new Set(['module.prop','customize.sh','service.sh','action.sh','uninstall.sh','u30setup',
-  'payload/webctl','payload/webbridge','payload/U30ProVPN.apk','payload/config.yaml',
+  'payload/webctl','payload/vpnwatch','payload/webbridge','payload/U30ProVPN.apk','payload/config.yaml','payload/cn-domains.mrs','payload/cn-addresses.mrs',
   'payload/control.sh','payload/vpn-service.sh','payload/U30ProVPN.txt']);
 const executable=new Set(['customize.sh','service.sh','action.sh','uninstall.sh','u30setup',
-  'payload/webctl','payload/webbridge','payload/control.sh','payload/vpn-service.sh']);
+  'payload/webctl','payload/vpnwatch','payload/webbridge','payload/control.sh','payload/vpn-service.sh']);
 export const sha256=data=>createHash('sha256').update(data).digest('hex');
 function safe(name){
   if(!/^[A-Za-z0-9_.\-/]+$/.test(name)||name.startsWith('/')||name.split('/').some(p=>!p||p==='.'||p==='..'))throw Error('Unsafe ZIP path');
